@@ -24,7 +24,7 @@
     if (navigator.standalone !== false || !/Safari/.test(ua) || /CriOS|FxiOS|EdgiOS|OPiOS|GSA|MicroMessenger/.test(ua)) return false;
     try { return !localStorage.getItem(A2HS_KEY); } catch (e) { return false; }
   }
-  function blank() { return { v: 2, lang: 'en', goals: [], timer: null, cur: null, view: 'full', home: 'lines', fmt: '24', drafts: [], order: [], day: { s: 8, e: 22 } }; }
+  function blank() { return { v: 2, lang: 'en', goals: [], timer: null, cur: null, view: 'full', home: 'lines', fmt: '24', drafts: [], order: [], day: { s: 8, e: 22 }, placed: [], pins: {}, from: {}, multi: false }; }
   function normalize(d) {
     var s = Object.assign(blank(), d || {});
     if (!Array.isArray(s.goals)) s.goals = [];
@@ -47,6 +47,10 @@
     if (!Array.isArray(s.drafts)) s.drafts = [];
     if (s.home !== 'time') s.home = 'lines';
     if (!Array.isArray(s.order)) s.order = [];
+    if (!Array.isArray(s.placed)) s.placed = [];
+    if (!s.pins || typeof s.pins !== 'object') s.pins = {};
+    if (!s.from || typeof s.from !== 'object') s.from = {};
+    s.multi = !!s.multi;
     if (!s.day || !(s.day.s >= 0 && s.day.e <= 24 && s.day.e - s.day.s >= 1)) s.day = { s: 8, e: 22 };
     if (s.timer && Date.now() >= s.timer.endAt && !s.timer.paused) s.timer.fired = true;
     return s;
@@ -480,95 +484,139 @@
     }
     return t;
   }
-  function buildSchedule() {
+  /* Only lines put into the schedule are planned (plus `extra`, the line being viewed).
+     Pinned steps hold their time; everything else takes the first free slot, so new lines fill the gaps. */
+  function inSchedule(extra) {
+    var m = {};
+    S.placed.forEach(function (id) { m[id] = 1; });
+    if (extra) m[extra] = 1;
+    return m;
+  }
+  function buildSchedule(extra) {
     normOrder();
-    var cut = {};
-    var rem = S.order.map(findNode).filter(Boolean), left = {};
+    var on = inSchedule(extra), STEP = 300000;
+    var rem = S.order.map(findNode).filter(function (f) { return f && on[f.g.id]; }), left = {};
     rem.forEach(function (f) { left[f.n.id] = 1; });
-    var out = [], cur = Math.ceil(Date.now() / 300000) * 300000, guard = 0, cu = cur, tn = new Date(), tk = ymd(tn.getFullYear(), tn.getMonth(), tn.getDate()), pk = todayKey();
-    /* a line due today ignores the working hours and is never pushed to another day; it goes first */
-    function urgent(f) { return f.g.dl === tk; }
-    rem = rem.filter(urgent).concat(rem.filter(function (f) { return !urgent(f); }));
-    /* a step whose timer was started stays where it started and is marked as started; it is not pushed back */
-    if (S.timer) {
-      var ri = -1;
-      rem.forEach(function (f, i) { if (f.n.id === S.timer.id) ri = i; });
-      if (ri >= 0) {
-        var rf = rem.splice(ri, 1)[0]; delete left[rf.n.id];
-        var rs = S.timer.startAt || (S.timer.endAt - S.timer.total * 1000), rm = schedMins(rf.n);
-        var re = Math.max(rs + rm * 60000, Math.ceil(Date.now() / 300000) * 300000);
-        out.push({ g: rf.g, n: rf.n, start: rs, end: re, locked: false, unfit: false, started: true });
-        if (re > cu) cu = re;
-        if (S.pause !== pk && re > cur) cur = re;
+    var out = [], now = Date.now(), from = Math.ceil(now / STEP) * STEP, tn = new Date(), tk = ymd(tn.getFullYear(), tn.getMonth(), tn.getDate()), pk = todayKey();
+    var busy = {}, ends = {}, cut = {};
+    function lane(f) { return S.multi ? f.g.id : '*'; }
+    function urgent(f) { return f.g.dl === tk; } /* due today: ignores the working hours and goes first */
+    function put(f, a, b, more) {
+      (busy[lane(f)] = busy[lane(f)] || []).push([a, b]);
+      ends[f.n.id] = b; delete left[f.n.id];
+      var o = { g: f.g, n: f.n, start: a, end: b, locked: !isReady(f.g, f.n), unfit: false };
+      Object.keys(more || {}).forEach(function (k) { o[k] = more[k]; });
+      out.push(o);
+    }
+    function free(f, t, len, hours) {
+      for (var k = 0; k < 600; k++) {
+        if (hours) t = fitTime(t, len / 60000);
+        var hit = (busy[lane(f)] || []).filter(function (x) { return x[0] < t + len && x[1] > t; })[0];
+        if (!hit) return t;
+        t = hit[1];
       }
+      return t;
     }
-    /* Pause reschedule: steps keep the slots they had when it was switched on, however late it gets today */
-    if (S.pause === pk && S.frozen) {
-      var keepRem = [];
-      rem.forEach(function (f) {
-        var z = S.frozen[f.n.id];
-        if (z) {
-          out.push({ g: f.g, n: f.n, start: z[0], end: z[1], locked: !isReady(f.g, f.n), unfit: false, frozen: true });
-          delete left[f.n.id];
-          if (z[1] > cur) cur = z[1];
-          if (z[1] > cu) cu = z[1];
-        } else keepRem.push(f);
-      });
-      rem = keepRem;
+    function take(test) {
+      var keep = [], got = [];
+      rem.forEach(function (f) { (test(f) ? got : keep).push(f); });
+      rem = keep; return got;
     }
+    /* a step whose timer was started stays where it started */
+    if (S.timer) take(function (f) { return f.n.id === S.timer.id; }).forEach(function (f) {
+      var rs = S.timer.startAt || (S.timer.endAt - S.timer.total * 1000);
+      put(f, rs, Math.max(rs + schedMins(f.n) * 60000, from), { started: true });
+    });
+    /* pinned by dragging; a pin that has run out is dropped and the step moves on like any other */
+    Object.keys(S.pins).forEach(function (id) { var f = findNode(id); if (!f || S.pins[id] + schedMins(f.n) * 60000 <= now) delete S.pins[id]; });
+    take(function (f) { return S.pins[f.n.id]; }).sort(function (a, b) { return S.pins[a.n.id] - S.pins[b.n.id]; }).forEach(function (f) {
+      var len = schedMins(f.n) * 60000, t = free(f, S.pins[f.n.id], len, false);
+      put(f, t, t + len, { pinned: true });
+    });
+    /* Pause reschedule: steps keep the slots they had when it was switched on */
+    if (S.pause === pk && S.frozen) take(function (f) { return S.frozen[f.n.id]; }).forEach(function (f) {
+      put(f, S.frozen[f.n.id][0], S.frozen[f.n.id][1], { frozen: true });
+    });
+    rem = rem.filter(urgent).concat(rem.filter(function (f) { return !urgent(f); }));
+    var guard = 0;
     while (rem.length && guard++ < 5000) {
       var idx = -1;
       for (var i = 0; i < rem.length; i++) {
         if (prereqs(rem[i].g, rem[i].n).every(function (id) { return !left[id]; })) { idx = i; break; }
       }
       if (idx < 0) idx = 0;
-      var f = rem.splice(idx, 1)[0]; delete left[f.n.id];
-      var mins = schedMins(f.n), st;
-      var unfit = false;
+      var f = rem.splice(idx, 1)[0], len = schedMins(f.n) * 60000, t = from;
+      if (S.from[f.g.id] > t) t = S.from[f.g.id];
+      prereqs(f.g, f.n).forEach(function (id) { if (ends[id] > t) t = ends[id]; });
       if (urgent(f)) {
-        st = cu;
-        /* order is kept: once one step does not fit before the deadline, every step after it is listed apart too */
-        if (cut.all || st + mins * 60000 > dlEnd(f.g)) { unfit = true; cut.all = 1; }
-        else { cu = st + mins * 60000; if (cu > cur) cur = cu; }
-      } else { st = fitTime(cur, mins); cur = st + mins * 60000; }
-      out.push({ g: f.g, n: f.n, start: st, end: st + mins * 60000, locked: !isReady(f.g, f.n), unfit: unfit });
+        t = free(f, t, len, false);
+        if (cut[lane(f)] || t + len > dlEnd(f.g)) { cut[lane(f)] = 1; delete left[f.n.id]; out.push({ g: f.g, n: f.n, start: t, end: t + len, locked: !isReady(f.g, f.n), unfit: true }); continue; }
+      } else t = free(f, t, len, true);
+      put(f, t, t + len);
     }
+    out.sort(function (a, b) { return a.start - b.start; });
     return out;
   }
-  function goalColor(g) { var i = S.goals.indexOf(g); return COLORS[(i < 0 ? 0 : i) % COLORS.length]; }
+  var PALETTE = ['#142A6E', '#1A1D21', '#5C6166', '#FF8000', '#2E7D5B', '#8B2F6B'];
+  function goalColor(g) { if (g.color) return g.color; var i = S.goals.indexOf(g); return COLORS[(i < 0 ? 0 : i) % COLORS.length]; }
+  /* side column of the home schedule: which lines are in, tap to open, drag one onto the table */
+  function vRail() {
+    var lines = goalsSorted().filter(function (g) { return !goalDone(g); });
+    var inn = lines.filter(function (g) { return S.placed.indexOf(g.id) >= 0; });
+    var h = '<aside class="rail"><button type="button" class="rail-box" data-a="rail" data-v="1" aria-expanded="' + !!T.rail + '"><span class="rail-h">' + esc(tr('schLines')) + ' ›</span>';
+    inn.slice(0, 5).forEach(function (g) { h += '<span class="rail-it" style="--c:' + goalColor(g) + '">' + esc(g.title) + '</span>'; });
+    h += '<span class="rail-more">' + esc(inn.length > 5 ? tr('moreN', { n: inn.length - 5 }) : tr('railMore')) + '</span></button>';
+    if (T.rail) {
+      h += '<div class="drawer"><div class="drawer-h"><span class="set-l">' + esc(tr('schLines')) + '</span><button type="button" class="a2hs-x" data-a="rail" data-v="0" aria-label="' + esc(tr('a2hsX')) + '">×</button></div>';
+      if (!lines.length) h += '<div class="small">' + esc(tr('noGoals')) + '</div>';
+      lines.forEach(function (g) {
+        var inIt = S.placed.indexOf(g.id) >= 0;
+        h += '<div class="dline' + (inIt ? ' in' : '') + '" data-gid="' + g.id + '" style="--c:' + goalColor(g) + '"><button type="button" class="swatch" data-a="line-color" data-id="' + g.id + '" aria-label="' + esc(tr('colorAria')) + '"></button><span class="dname">' + esc(g.title) + '</span><button type="button" class="mini" data-a="' + (inIt ? 'sch-out' : 'sch-in') + '" data-id="' + g.id + '">' + esc(inIt ? tr('takeOut') : tr('add')) + '</button></div>';
+      });
+      h += '<div class="small">' + esc(tr('dragHint')) + '</div><button type="button" class="mini" data-a="day-open">' + esc(tr('dayTitle')) + '</button></div>';
+    }
+    return h + '</aside>';
+  }
   function vTimeline(fid) {
-    var sch = buildSchedule(), now = Date.now();
+    var sch = buildSchedule(fid), now = Date.now();
     var dOff = Math.max(0, Math.min(120, T.schedDay || 0)), d0 = new Date(now), t0 = new Date(d0.getFullYear(), d0.getMonth(), d0.getDate() + dOff).getTime(), t1 = new Date(d0.getFullYear(), d0.getMonth(), d0.getDate() + dOff + 1).getTime();
     var unfit = sch.filter(function (b) { return b.unfit && (!fid || b.g.id === fid); });
     var items = sch.filter(function (b) { return !b.unfit && b.start >= t0 && b.start < t1; });
-    T.hidden = sch.filter(function (b) { return !b.unfit && !(b.start >= t0 && b.start < t1); }).map(function (b) { return b.n.id; });
     var paused = dOff === 0 && S.pause === todayKey();
     var dayLbl = dOff === 0 ? tr('today') : (dOff === 1 ? tr('tomorrowCap') : new Date(t0).toLocaleDateString(S.lang === 'zh' ? 'zh-CN' : 'en-US', { weekday: 'short', month: 'short', day: 'numeric' }));
     var h = '<div class="tl-top"><div class="tl-nav"><span class="tl-day">' + esc(dayLbl) + '</span><button type="button" class="mini tl-pick" data-a="sch-cal">' + esc(tr('pickDate')) + '</button></div>' +
       (dOff === 0 ? '<button type="button" class="mini" data-a="' + (paused ? 'resume-today' : 'pause-today') + '">' + esc(paused ? tr('resumeToday') : tr('pauseToday')) + '</button>' : '<button type="button" class="mini" data-a="sch-today">' + esc(tr('today')) + '</button>') + '</div>';
-    if (paused) h += '<div class="small tl-hint">' + esc(tr('pausedNote')) + '</div>';
-    else if (!items.length) h += '<div class="small tl-hint">' + esc(tr('noBlocks')) + '</div>';
-    else h += '<div class="small tl-hint">' + esc(tr('holdHint')) + '</div>';
-    var HR = 3600000, FULL = 60 * PPM, COMPACT = 18, occ = [], off = [], hh = [], k;
-    for (k = 0; k < 24; k++) occ[k] = items.some(function (b) { return b.start < t0 + (k + 1) * HR && b.end > t0 + k * HR; }) || (now >= t0 + k * HR && now < t0 + (k + 1) * HR && false);
+    h += '<div class="multi"><span>' + esc(tr('multi')) + '</span><div class="vt" role="group"><button type="button" class="' + (S.multi ? 'sel' : '') + '" aria-pressed="' + S.multi + '" data-a="multi" data-v="1">' + esc(tr('on')) + '</button><button type="button" class="' + (S.multi ? '' : 'sel') + '" aria-pressed="' + (!S.multi) + '" data-a="multi" data-v="0">' + esc(tr('off')) + '</button></div></div>';
+    h += '<div class="small tl-hint">' + esc(paused ? tr('pausedNote') : (items.length ? tr('holdHint') : (!fid && !S.placed.length ? tr('dragHint') : tr('noBlocks')))) + '</div>';
+    if (!fid) h += '<div class="sch">' + vRail() + '<div class="sch-main">';
+    var HR = 3600000, FULL = 60 * PPM, COMPACT = 30, occ = [], off = [], hh = [], k;
+    for (k = 0; k < 24; k++) occ[k] = items.some(function (b) { return b.start < t0 + (k + 1) * HR && b.end > t0 + k * HR; });
     var acc = 12;
     for (k = 0; k < 24; k++) { off[k] = acc; hh[k] = occ[k] ? FULL : COMPACT; acc += hh[k]; }
     function yOf(t) { var hr = Math.max(0, Math.min(23.999, (t - t0) / HR)), i = Math.floor(hr); return off[i] + (hr - i) * hh[i]; }
-    var lay = [], pb = 0;
-    items.forEach(function (b) {
-      var top = yOf(b.start), ht = Math.max(24, yOf(b.end - 1) - top - 2);
-      top = Math.max(top, pb); pb = top + ht + 2; lay.push([top, ht]);
+    T.tl = { t0: t0, off: off, hh: hh, sch: sch };
+    /* one column normally; with multitask on, overlapping blocks sit side by side */
+    var lay = [], pb = 0, cols = [], group = [], gEnd = -1;
+    function closeGroup() { group.forEach(function (i) { lay[i][3] = cols.length || 1; }); group = []; cols = []; }
+    items.forEach(function (b, i) {
+      var top = yOf(b.start), ht = Math.max(24, yOf(b.end - 1) - top - 2), c = 0;
+      if (!S.multi) { top = Math.max(top, pb); pb = top + ht + 2; lay.push([top, ht, 0, 1]); return; }
+      if (top >= gEnd) closeGroup();
+      while (c < cols.length && cols[c] > top) c++;
+      cols[c] = top + ht + 2; group.push(i); gEnd = Math.max(gEnd, cols[c]); pb = Math.max(pb, cols[c]);
+      lay.push([top, ht, c, 1]);
     });
+    closeGroup();
     var boxH = Math.max(acc + 14, pb + 14);
     h += '<div class="tl" style="height:' + boxH + 'px">';
     for (var x = 0; x < 24; x++) h += '<div class="tl-h' + (occ[x] ? '' : ' empty') + '" style="top:' + off[x] + 'px"><span>' + fmtHour(x) + '</span></div>';
     h += '<div class="tl-h empty" style="top:' + acc + 'px"><span>' + fmtHour(24) + '</span></div>';
     items.forEach(function (b, bi) {
-      var top = lay[bi][0], ht = lay[bi][1];
+      var top = lay[bi][0], ht = lay[bi][1], c = lay[bi][2], n = lay[bi][3];
       var mine = !fid || b.g.id === fid;
       var late = b.g.dl && b.end > dlEnd(b.g);
-      h += '<div class="tblock' + (b.locked ? ' locked' : '') + (b.started ? ' started' : '') + (mine ? '' : ' other') + (late ? ' late' : '') + (ht < 34 ? ' tiny' : '') + '" role="button" tabindex="0" data-a="edit" data-id="' + b.n.id + '" style="top:' + top + 'px;height:' + ht + 'px;--c:' + goalColor(b.g) + '">' +
-        '<span class="tm">' + hm(b.start) + (b.started ? ' · ' + esc(tr('startedTag')) : '') + (fid ? '' : ' · ' + esc(b.g.title)) + (late ? ' · ' + esc(tr('late')) : '') + '</span><span class="tn">' + esc(b.n.text) + '</span></div>';
+      h += '<div class="tblock' + (b.locked ? ' locked' : '') + (b.started ? ' started' : '') + (b.pinned ? ' pinned' : '') + (mine ? '' : ' other') + (late ? ' late' : '') + (ht < 34 ? ' tiny' : (ht < 60 ? ' short' : '')) + '" role="button" tabindex="0" data-a="edit" data-id="' + b.n.id + '" style="top:' + top + 'px;height:' + ht + 'px;--c:' + goalColor(b.g) + ';--col:' + c + ';--cols:' + n + '">' +
+        '<span class="tm">' + hm(b.start) + (b.pinned ? ' · ' + esc(tr('pinnedTag')) : '') + (b.started ? ' · ' + esc(tr('startedTag')) : '') + (fid ? '' : ' · ' + esc(b.g.title)) + (late ? ' · ' + esc(tr('late')) : '') + '</span><span class="tn">' + esc(b.n.text) + '</span></div>';
     });
     h += (dOff === 0 ? '<div class="tl-now" style="top:' + yOf(now) + 'px"><i></i></div>' : '') + '</div>';
     if (unfit.length) {
@@ -578,6 +626,7 @@
     }
     var later = sch.filter(function (b) { return !b.unfit && b.start >= t1; }).length;
     if (later) h += '<div class="small">' + esc(tr(dOff === 0 ? 'afterToday' : 'afterDay', { n: later })) + '</div>';
+    if (!fid) h += '</div></div>';
     return h;
   }
 
@@ -924,6 +973,7 @@
       f = findNode(sh.id); if (!f) return '';
       var n = f.n;
       inner = '<label for="renIn" class="small">' + esc(tr('stepText')) + '</label><input id="renIn" class="field" autocomplete="off" enterkeyhint="done" value="' + esc(n.text) + '">';
+      if (S.pins[n.id]) inner += '<button type="button" class="b-outline" data-a="unpin" data-id="' + n.id + '">' + esc(tr('unpin')) + '</button>';
       if (!isDone(n)) {
         if (n.start) inner += (n.items ? '<div class="small">' + esc(tr('qHowItem')) + '</div>' : '') + pickerHtml(n.mins, isRec(n) ? n.repeat : null, !!n.items);
         else inner += '<button type="button" class="b-primary" data-a="make-start-sheet" data-id="' + n.id + '">' + esc(tr('nowBtn')) + '</button>';
@@ -1235,6 +1285,7 @@
     if (t2) { if (treeX !== null) t2.scrollLeft = treeX; else t2.scrollLeft = Math.max(0, (t2.scrollWidth - t2.clientWidth) / 2); }
     if (T.screen !== 'setup') window.scrollTo(0, scrollY);
     var nl = document.querySelector('.tl-now');
+    if (T.scrollNow && nl && nl.getBoundingClientRect().top < window.innerHeight - 120) T.scrollNow = false;
     if (T.scrollNow && nl) { T.scrollNow = false; window.scrollTo(0, Math.max(0, nl.getBoundingClientRect().top + window.scrollY - 160)); }
     if (fid) {
       var el = document.getElementById(fid);
@@ -1406,7 +1457,7 @@
       case 'view': S.view = v === 'full' ? 'full' : (v === 'time' ? 'time' : 'focus'); T.scrollNow = false; save(); break;
       case 'pause-today':
         S.pause = ''; S.frozen = {};
-        buildSchedule().forEach(function (b) { if (!b.unfit) S.frozen[b.n.id] = [b.start, b.end]; });
+        buildSchedule(T.screen === 'line' ? S.cur : null).forEach(function (b) { if (!b.unfit) S.frozen[b.n.id] = [b.start, b.end]; });
         S.pause = todayKey(); save(); break;
       case 'resume-today': S.pause = ''; S.frozen = {}; save(); break;
       case 'sch-cal': T.schCal = { calY: null, calM: null, date: '' }; T.sheet = { type: 'schcal' }; break;
@@ -1420,7 +1471,18 @@
         })();
         break;
       case 'sch-today': T.schedDay = 0; break;
-      case 'home-tab': S.home = v === 'time' ? 'time' : 'lines'; T.scrollNow = false; save(); break;
+      case 'home-tab': S.home = v === 'time' ? 'time' : 'lines'; T.scrollNow = S.home === 'time'; T.rail = false; save(); break;
+      case 'rail': T.rail = v === '1' && !T.rail; break;
+      case 'sch-in': if (S.placed.indexOf(id) < 0) S.placed.push(id); delete S.from[id]; save(); break;
+      case 'sch-out':
+        S.placed = S.placed.filter(function (x) { return x !== id; }); delete S.from[id];
+        (function () { var og = gById(id); if (og) nodesOf(og).forEach(function (n) { delete S.pins[n.id]; delete S.frozen[n.id]; }); })();
+        save(); break;
+      case 'line-color':
+        (function () { var cg = gById(id); if (!cg) return; cg.color = PALETTE[(PALETTE.indexOf(goalColor(cg)) + 1) % PALETTE.length]; save(); })();
+        break;
+      case 'multi': S.multi = v === '1'; save(); break;
+      case 'unpin': delete S.pins[id]; T.sheet = null; save(); break;
       case 'day-open': T.sheet = { type: 'day' }; break;
       case 'day-on': S.dayOn = v !== '0'; save(); break;
       case 'day-s': S.day.s = Math.max(0, Math.min(S.day.e - 1, S.day.s + (+v))); save(); break;
@@ -1664,32 +1726,69 @@
   /* ---------- timeline: refresh + long-press drag ---------- */
   var D = null;
   setInterval(function () {
-    if (D || T.sheet) return;
+    if (D || T.sheet || T.rail) return;
     if ((T.screen === 'list' && S.home === 'time') || (T.screen === 'line' && S.view === 'time')) render();
   }, 30000);
-  function stopDrag(revert) {
+  /* pixel in the table -> clock time, 5 minute steps */
+  function timeAt(y) {
+    var L = T.tl, k = 0;
+    while (k < 23 && y >= L.off[k + 1]) k++;
+    var t = L.t0 + (k + Math.max(0, Math.min(1, (y - L.off[k]) / L.hh[k]))) * 3600000;
+    t = Math.round(t / 300000) * 300000;
+    t = Math.max(t, L.t0, Math.ceil(Date.now() / 300000) * 300000);
+    return Math.min(t, L.t0 + 86400000 - 300000);
+  }
+  /* a step never starts before the steps it needs have ended */
+  function dropTime(id, y) {
+    var t = timeAt(y), f = findNode(id);
+    if (!f) return t;
+    var need = prereqs(f.g, f.n);
+    T.tl.sch.forEach(function (b) { if (need.indexOf(b.n.id) >= 0 && b.end > t) t = b.end; });
+    return t;
+  }
+  function stopDrag() {
     if (!D) return;
     clearTimeout(D.timer); clearInterval(D.auto);
-    if (D.active && revert) { D.el.style.transform = ''; D.el.classList.remove('dragging'); }
+    if (D.ghost) D.ghost.remove();
+    if (D.active) {
+      D.el.style.transform = ''; D.el.classList.remove('dragging');
+      var dr = app.querySelector('.drawer'); if (dr) dr.classList.remove('away');
+    }
     D = null;
   }
   function updateDrag() {
     if (!D || !D.active) return;
-    D.el.style.transform = 'translateY(' + (D.lastY - D.sy + (window.scrollY - D.scroll0)) + 'px)';
-    var r = D.el.getBoundingClientRect(), cy = r.top + r.height / 2, target = null;
-    var blocks = Array.prototype.filter.call(app.querySelectorAll('.tblock'), function (b) { return b !== D.el; });
-    blocks.forEach(function (b) { b.classList.remove('dropbefore', 'dropend'); });
-    for (var i = 0; i < blocks.length; i++) { var br = blocks[i].getBoundingClientRect(); if (cy < br.top + br.height / 2) { target = blocks[i]; break; } }
-    D.target = target;
-    if (target) target.classList.add('dropbefore'); else if (blocks.length) blocks[blocks.length - 1].classList.add('dropend');
+    var tl = app.querySelector('.tl'); if (!tl) return;
+    var box = tl.getBoundingClientRect();
+    if (D.kind === 'step') {
+      D.el.style.transform = 'translateY(' + (D.lastY - D.sy + (window.scrollY - D.scroll0)) + 'px)';
+      D.at = dropTime(D.id, D.el.getBoundingClientRect().top - box.top);
+      var tm = D.el.querySelector('.tm'); if (tm) tm.textContent = hm(D.at);
+    } else {
+      var over = D.lastX >= box.left && D.lastX <= box.right && D.lastY >= box.top && D.lastY <= box.bottom;
+      D.at = over ? timeAt(D.lastY - box.top) : null;
+      D.ghost.style.left = D.lastX + 'px'; D.ghost.style.top = D.lastY + 'px';
+      D.ghost.textContent = D.label + (over ? ' · ' + hm(D.at) : '');
+      D.ghost.classList.toggle('over', over);
+    }
   }
   app.addEventListener('pointerdown', function (e) {
-    var el = e.target.closest && e.target.closest('.tblock');
-    if (!el || D || (e.pointerType === 'mouse' && e.button !== 0)) return;
-    D = { el: el, id: el.dataset.id, sx: e.clientX, sy: e.clientY, lastY: e.clientY, pid: e.pointerId, active: false, scroll0: window.scrollY, target: null };
+    if (D || (e.pointerType === 'mouse' && e.button !== 0) || !e.target.closest) return;
+    var el = e.target.closest('.tblock'), row = el ? null : e.target.closest('.dline');
+    if (row && e.target.closest('button')) row = null;
+    if ((!el && !row) || (el && el.classList.contains('started'))) return;
+    el = el || row;
+    D = { kind: row ? 'line' : 'step', el: el, id: row ? row.dataset.gid : el.dataset.id, sx: e.clientX, sy: e.clientY, lastX: e.clientX, lastY: e.clientY, pid: e.pointerId, active: false, scroll0: window.scrollY, at: null };
     D.timer = setTimeout(function () {
       if (!D) return;
-      D.active = true; el.classList.add('dragging');
+      D.active = true;
+      if (D.kind === 'step') el.classList.add('dragging');
+      else {
+        D.label = el.querySelector('.dname').textContent;
+        D.ghost = document.createElement('div'); D.ghost.className = 'ghost-line'; D.ghost.style.setProperty('--c', el.style.getPropertyValue('--c'));
+        document.body.appendChild(D.ghost);
+        var dr = app.querySelector('.drawer'); if (dr) dr.classList.add('away');
+      }
       try { el.setPointerCapture(D.pid); } catch (x) {}
       try { if (navigator.vibrate) navigator.vibrate(15); } catch (x) {}
       D.auto = setInterval(function () {
@@ -1697,26 +1796,32 @@
         if (D.lastY < 90) window.scrollBy(0, -10); else if (D.lastY > window.innerHeight - 90) window.scrollBy(0, 10); else return;
         updateDrag();
       }, 16);
+      updateDrag();
     }, 320);
   });
   app.addEventListener('pointermove', function (e) {
     if (!D) return;
-    if (!D.active) { if (Math.abs(e.clientX - D.sx) > 8 || Math.abs(e.clientY - D.sy) > 8) stopDrag(false); return; }
-    D.lastY = e.clientY; updateDrag();
+    if (!D.active) { if (Math.abs(e.clientX - D.sx) > 8 || Math.abs(e.clientY - D.sy) > 8) stopDrag(); return; }
+    D.lastX = e.clientX; D.lastY = e.clientY; updateDrag();
   });
   app.addEventListener('pointerup', function () {
     if (!D) return;
-    if (!D.active) { stopDrag(false); return; }
-    var did = D.id, tgt = D.target;
-    var ids = Array.prototype.map.call(app.querySelectorAll('.tblock'), function (b) { return b.dataset.id; }).filter(function (id) { return id !== did; });
-    var at = tgt ? ids.indexOf(tgt.dataset.id) : ids.length;
-    ids.splice(at < 0 ? ids.length : at, 0, did);
-    S.order = ids.concat(T.hidden || []); save();
+    if (!D.active) { stopDrag(); return; }
+    var kind = D.kind, did = D.id, at = D.at, moved = Math.abs(D.lastY - D.sy) > 8 || Math.abs(D.lastX - D.sx) > 8 || window.scrollY !== D.scroll0;
+    stopDrag();
     T.noClick = Date.now();
-    stopDrag(false); render();
+    if (at && moved) {
+      if (kind === 'step') { S.pins[did] = at; delete S.frozen[did]; }
+      else {
+        if (S.placed.indexOf(did) < 0) S.placed.push(did);
+        S.from[did] = at; T.rail = false;
+      }
+      save();
+    }
+    render();
   });
-  app.addEventListener('pointercancel', function () { stopDrag(true); });
-  app.addEventListener('contextmenu', function (e) { if (e.target.closest && e.target.closest('.tblock')) e.preventDefault(); });
+  app.addEventListener('pointercancel', stopDrag);
+  app.addEventListener('contextmenu', function (e) { if (e.target.closest && e.target.closest('.tblock, .dline')) e.preventDefault(); });
   document.addEventListener('touchmove', function (e) { if (D && D.active) e.preventDefault(); }, { passive: false });
 
   render();
