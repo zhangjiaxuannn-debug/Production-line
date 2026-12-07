@@ -601,3 +601,10 @@ legend { padding: 0; margin-bottom: 10px; font-size: 17px; font-weight: 700; }
 
 .li-lbl { letter-spacing: 0.06em; }
 .kbd-ic { width: 1.15em; height: 1.15em; vertical-align: -0.2em; margin: 0 1px; }
+
+/* feedback link, add-to-home-screen card */
+.b-link { display: flex; align-items: center; justify-content: center; color: inherit; text-decoration: none; box-sizing: border-box; }
+.settings .b-outline:disabled { color: var(--muted); }
+.a2hs { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 12px; padding: 12px 4px 12px 14px; background: var(--field); border: 1px solid var(--ink); }
+.a2hs-t { font-size: 15px; font-weight: 700; }
+.a2hs-x { flex-shrink: 0; width: 44px; height: 44px; margin-top: -10px; border: 0; background: none; font-size: 22px; color: var(--muted); }

@@ -16,6 +16,14 @@
 
   /* ---------- state ---------- */
   var S, T = { screen: 'list', setup: null, sheet: null, msg: '', lastQ: '', tipN: -1 };
+  /* paste the form link between the quotes */
+  var FEEDBACK_URL = '';
+  var A2HS_KEY = 'shengchanxian-a2hs'; /* kept apart from the data, so importing a backup does not bring the card back */
+  function showA2hs() {
+    var ua = navigator.userAgent;
+    if (navigator.standalone !== false || !/Safari/.test(ua) || /CriOS|FxiOS|EdgiOS|OPiOS|GSA|MicroMessenger/.test(ua)) return false;
+    try { return !localStorage.getItem(A2HS_KEY); } catch (e) { return false; }
+  }
   function blank() { return { v: 2, lang: 'en', goals: [], timer: null, cur: null, view: 'full', home: 'lines', fmt: '24', drafts: [], order: [], day: { s: 8, e: 22 } }; }
   function normalize(d) {
     var s = Object.assign(blank(), d || {});
@@ -596,6 +604,7 @@
     });
     var sb = S.goals.filter(function (g) { return g.status === 'standby'; });
     var h = '<main class="list"><div class="top"><span class="eyebrow">' + esc(tr('app')) + '</span><div class="top-r"><button type="button" class="ghost-sm" data-a="open-settings">' + esc(tr('settings')) + '</button></div></div>';
+    if (showA2hs()) h += '<aside class="a2hs"><div><div class="a2hs-t">' + esc(tr('a2hsT')) + '</div><div class="small">' + esc(tr('a2hsB')) + '</div></div><button type="button" class="a2hs-x" data-a="a2hs-close" aria-label="' + esc(tr('a2hsX')) + '">×</button></aside>';
     h += '<div class="vt tabs" role="group"><button type="button" class="' + (S.home !== 'time' ? 'sel' : '') + '" aria-pressed="' + (S.home !== 'time') + '" data-a="home-tab" data-v="lines">' + esc(tr('tabLines')) + '</button><button type="button" class="' + (S.home === 'time' ? 'sel' : '') + '" aria-pressed="' + (S.home === 'time') + '" data-a="home-tab" data-v="time">' + esc(tr('tabTime')) + '</button></div>';
     if (S.home === 'time') return h + vTimeline(null) + '<div style="height:48px"></div></main>';
     if (!S.goals.length) h += '<div class="small">' + esc(tr('noGoals')) + '</div>';
@@ -619,7 +628,10 @@
     h += '<section class="set"><div class="set-l">' + esc(tr('language')) + '</div><div class="chips">' + chip('English', S.lang === 'en', 'set-lang', 'en') + chip('中文', S.lang === 'zh', 'set-lang', 'zh') + '</div></section>';
     h += '<section class="set"><div class="set-l">' + esc(tr('timeFmt')) + '</div><div class="chips">' + chip(tr('fmt24'), S.fmt === '24', 'set-fmt', '24') + chip(tr('fmt12'), S.fmt === '12', 'set-fmt', '12') + '</div></section>';
     h += '<section class="set"><div class="set-l day-h"><span>' + esc(tr('dayTitle')) + '</span>' + dayToggle() + '</div><div class="small">' + esc(tr('dayNote')) + '</div>' + (S.dayOn === false ? '<div class="small">' + esc(tr('dayOffNote')) + '</div>' : row(tr('dayStart'), 's', S.day.s) + row(tr('dayEnd'), 'e', S.day.e)) + '</section>';
-    h += '<section class="set"><div class="set-l">' + esc(tr('backup')) + '</div><button type="button" class="b-outline" data-a="backup">' + esc(tr('bkTitle')) + '</button></section>';
+    h += '<section class="set"><div class="set-l">' + esc(tr('backup')) + '</div><button type="button" class="b-outline" data-a="backup">' + esc(tr('bkTitle')) + '</button><div class="small">' + esc(tr('privacy')) + '</div></section>';
+    h += '<section class="set"><div class="set-l">' + esc(tr('feedback')) + '</div>' + (FEEDBACK_URL
+      ? '<a class="b-outline b-link" href="' + esc(FEEDBACK_URL) + '" target="_blank" rel="noopener noreferrer">' + esc(tr('fbSend')) + '</a>'
+      : '<button type="button" class="b-outline" disabled>' + esc(tr('fbSend')) + '</button><div class="small">' + esc(tr('fbSoon')) + '</div>') + '</section>';
     return h + '<div style="height:48px"></div></main>';
   }
 
@@ -1211,6 +1223,7 @@
     var treeEl = document.getElementById('tree'), treeX = treeEl ? treeEl.scrollLeft : null;
     document.documentElement.lang = S.lang === 'zh' ? 'zh-CN' : 'en';
     document.title = tr('app') + ' · ' + tr('titleTag');
+    var md = document.querySelector('meta[name="description"]'); if (md) md.content = tr('appDesc');
     var body = T.screen === 'setup' ? vSetup() : (T.screen === 'line' ? vLine() : (T.screen === 'settings' ? vSettings() : vList()));
     app.innerHTML = body + vSheet();
     initPicker();
@@ -1386,6 +1399,7 @@
         return;
       case 'draft-del': S.drafts = S.drafts.filter(function (d) { return d.id !== id; }); save(); break;
       case 'open-settings': T.screen = 'settings'; T.msg = ''; break;
+      case 'a2hs-close': try { localStorage.setItem(A2HS_KEY, '1'); } catch (err) {} break;
       case 'set-lang': S.lang = v === 'zh' ? 'zh' : 'en'; save(); break;
       case 'set-fmt': S.fmt = v === '12' ? '12' : '24'; save(); break;
       case 'lang': S.lang = S.lang === 'zh' ? 'en' : 'zh'; save(); break;

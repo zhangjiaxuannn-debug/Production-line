@@ -1,6 +1,14 @@
 /* All user-facing text. en first, zh second. {x} placeholders. */
 window.STR = {
   app: ['Production line', '生产线'],
+  appDesc: ['Break a hard task into small steps you can do, and schedule them before your deadline.', '把难做的事拆成做得到的小步骤，赶在截止日期前排好时间。'],
+  feedback: ['Feedback', '反馈'],
+  fbSend: ['Send feedback', '提交反馈'],
+  fbSoon: ['Link coming soon', '链接准备中'],
+  privacy: ['Your data stays on this device', '数据只存在这台设备上'],
+  a2hsT: ['Add to Home Screen', '添加到主屏幕'],
+  a2hsB: ['Tap Share, then Add to Home Screen.', '点「分享」，再选「添加到主屏幕」。'],
+  a2hsX: ['Close', '关闭'],
   titleTag: ['Break big tasks into small steps', '把难做的事拆成小步骤'],
   lines: ['Your lines', '你的产线'],
   doneLabel: ['COMPLETED', '已完成'],
