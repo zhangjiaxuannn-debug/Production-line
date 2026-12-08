@@ -567,15 +567,30 @@
     inn.slice(0, 5).forEach(function (g) { h += '<span class="rail-it" style="--c:' + goalColor(g) + '">' + esc(g.title) + '</span>'; });
     h += '<span class="rail-more">' + esc(inn.length > 5 ? tr('moreN', { n: inn.length - 5 }) : tr('railMore')) + '</span></button>';
     if (T.rail) {
-      h += '<div class="drawer"><div class="drawer-h"><span class="set-l">' + esc(tr('schLines')) + '</span><button type="button" class="a2hs-x" data-a="rail" data-v="0" aria-label="' + esc(tr('a2hsX')) + '">×</button></div>';
+      h += '<div class="drawer"><i class="tread" aria-hidden="true"></i><div class="drawer-in"><div class="drawer-h"><span class="set-l">' + esc(tr('schLines')) + '</span><button type="button" class="a2hs-x" data-a="rail" data-v="0" aria-label="' + esc(tr('a2hsX')) + '">×</button></div>';
       if (!lines.length) h += '<div class="small">' + esc(tr('noGoals')) + '</div>';
       lines.forEach(function (g) {
         var inIt = S.placed.indexOf(g.id) >= 0;
         h += '<div class="dline' + (inIt ? ' in' : '') + '" data-gid="' + g.id + '" style="--c:' + goalColor(g) + '"><button type="button" class="swatch" data-a="line-color" data-id="' + g.id + '" aria-label="' + esc(tr('colorAria')) + '"></button><span class="dname">' + esc(g.title) + '</span><button type="button" class="mini" data-a="' + (inIt ? 'sch-out' : 'sch-in') + '" data-id="' + g.id + '">' + esc(inIt ? tr('takeOut') : tr('add')) + '</button></div>';
       });
-      h += '<div class="small">' + esc(tr('dragHint')) + '</div><button type="button" class="mini" data-a="day-open">' + esc(tr('dayTitle')) + '</button></div>';
+      h += '<div class="small">' + esc(tr('dragHint')) + '</div><button type="button" class="mini" data-a="day-open">' + esc(tr('dayTitle')) + '</button></div><i class="tread" aria-hidden="true"></i></div>';
     }
     return h + '</aside>';
+  }
+  var ROLL = { duration: 380, easing: 'cubic-bezier(.3,.1,.25,1)' };
+  function rollDrawer(back, done) {
+    var dr = app.querySelector('.drawer');
+    if (!dr || reduce || !dr.animate) { if (done) done(); return; }
+    var w = dr.offsetWidth;
+    function go(el, from, to) {
+      var o = { duration: back ? 260 : ROLL.duration, easing: ROLL.easing, fill: back ? 'forwards' : 'none' };
+      return el.animate(back ? [to, from] : [from, to], o);
+    }
+    var a = go(dr, { clipPath: 'inset(0px ' + w + 'px 0px 0px)' }, { clipPath: 'inset(0px -8px -8px 0px)' });
+    go(dr.querySelector('.drawer-in'), { transform: 'translateX(' + (-w) + 'px)' }, { transform: 'translateX(0px)' });
+    Array.prototype.forEach.call(dr.querySelectorAll('.tread'), function (t) { go(t, { backgroundPosition: (-w) + 'px 0px' }, { backgroundPosition: '0px 0px' }); });
+    if (done) setTimeout(done, 270);
+    return a;
   }
   function vTimeline(fid) {
     var sch = buildSchedule(fid), now = Date.now();
@@ -1472,7 +1487,11 @@
         break;
       case 'sch-today': T.schedDay = 0; break;
       case 'home-tab': S.home = v === 'time' ? 'time' : 'lines'; T.scrollNow = S.home === 'time'; T.rail = false; save(); break;
-      case 'rail': T.rail = v === '1' && !T.rail; break;
+      case 'rail':
+        if (v === '1' && !T.rail) { T.rail = true; render(); rollDrawer(false); return; }
+        if (!T.rail) return;
+        rollDrawer(true, function () { T.rail = false; render(); });
+        return;
       case 'sch-in': if (S.placed.indexOf(id) < 0) S.placed.push(id); delete S.from[id]; save(); break;
       case 'sch-out':
         S.placed = S.placed.filter(function (x) { return x !== id; }); delete S.from[id];
