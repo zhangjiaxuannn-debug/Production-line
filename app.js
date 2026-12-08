@@ -599,9 +599,10 @@
     var items = sch.filter(function (b) { return !b.unfit && b.start >= t0 && b.start < t1; });
     var paused = dOff === 0 && S.pause === todayKey();
     var dayLbl = dOff === 0 ? tr('today') : (dOff === 1 ? tr('tomorrowCap') : new Date(t0).toLocaleDateString(S.lang === 'zh' ? 'zh-CN' : 'en-US', { weekday: 'short', month: 'short', day: 'numeric' }));
-    var h = '<div class="tl-top"><div class="tl-nav"><span class="tl-day">' + esc(dayLbl) + '</span><button type="button" class="mini tl-pick" data-a="sch-cal">' + esc(tr('pickDate')) + '</button></div>' +
-      (dOff === 0 ? '<button type="button" class="mini" data-a="' + (paused ? 'resume-today' : 'pause-today') + '">' + esc(paused ? tr('resumeToday') : tr('pauseToday')) + '</button>' : '<button type="button" class="mini" data-a="sch-today">' + esc(tr('today')) + '</button>') + '</div>';
-    h += '<div class="multi"><span>' + esc(tr('multi')) + '</span><div class="vt" role="group"><button type="button" class="' + (S.multi ? 'sel' : '') + '" aria-pressed="' + S.multi + '" data-a="multi" data-v="1">' + esc(tr('on')) + '</button><button type="button" class="' + (S.multi ? '' : 'sel') + '" aria-pressed="' + (!S.multi) + '" data-a="multi" data-v="0">' + esc(tr('off')) + '</button></div></div>';
+    /* home only: Multitask is about several lines, so the line page leaves it out */
+    var mt = fid ? '' : '<button type="button" class="mini mt' + (S.multi ? ' sel' : '') + '" aria-pressed="' + S.multi + '" data-a="multi" data-v="' + (S.multi ? '0' : '1') + '">' + esc(tr('multi')) + '</button>';
+    var h = '<div class="tl-top' + (fid ? '' : ' home') + '"><div class="tl-nav"><span class="tl-day">' + esc(dayLbl) + '</span><button type="button" class="mini tl-pick" data-a="sch-cal">' + esc(tr('pickDate')) + '</button></div>' +
+      (dOff === 0 ? '<button type="button" class="mini" data-a="' + (paused ? 'resume-today' : 'pause-today') + '">' + esc(paused ? tr('resumeToday') : tr('pauseToday')) + '</button>' : '<button type="button" class="mini" data-a="sch-today">' + esc(tr('today')) + '</button>') + mt + '</div>';
     h += '<div class="small tl-hint">' + esc(paused ? tr('pausedNote') : (items.length ? tr('holdHint') : (!fid && !S.placed.length ? tr('dragHint') : tr('noBlocks')))) + '</div>';
     if (!fid) h += '<div class="sch">' + vRail() + '<div class="sch-main">';
     var HR = 3600000, FULL = 60 * PPM, COMPACT = 30, occ = [], off = [], hh = [], k;
