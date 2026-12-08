@@ -979,7 +979,7 @@
       var isIn = S.placed.indexOf(f.id) >= 0, cur = goalColor(f);
       inner = '<div class="preview">' + esc(f.title) + '</div><div class="colors" role="group" aria-label="' + esc(tr('colorAria')) + '">' +
         PALETTE.map(function (c, i) { return '<button type="button" class="color' + (c === cur ? ' sel' : '') + '" aria-pressed="' + (c === cur) + '" aria-label="' + esc(tr('colorAria')) + ' ' + (i + 1) + '" data-a="line-color" data-id="' + f.id + '" data-v="' + c + '" style="--c:' + c + '"></button>'; }).join('') + '</div>' +
-        '<button type="button" class="b-primary" data-a="' + (isIn ? 'sch-out' : 'sch-in') + '" data-id="' + f.id + '">' + esc(tr(isIn ? 'schRemove' : 'schAdd')) + '</button><button type="button" class="b-text" data-a="close">' + esc(tr('close')) + '</button>';
+        '<button type="button" class="b-primary" data-a="' + (isIn ? 'sch-out' : 'sch-in') + '" data-id="' + f.id + '">' + esc(tr(isIn ? 'schRemove' : 'schAdd')) + '</button><button type="button" class="b-text" data-a="close">' + esc(tr('closeSave')) + '</button>';
     } else if (sh.type === 'miss') {
       f = findNode(sh.id); if (!f) return '';
       inner = '<div class="preview">' + esc(f.n.text) + '</div><div class="h3">' + esc(tr('missQ')) + '</div><div class="small">' + esc(tr('missHint')) + '</div><button type="button" class="b-primary" data-a="miss-split" data-id="' + sh.id + '">' + esc(tr('missSplit')) + '</button><button type="button" class="b-outline" data-a="miss-keep" data-id="' + sh.id + '">' + esc(tr('missKeep')) + '</button>';
