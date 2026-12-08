@@ -615,7 +615,7 @@ legend { padding: 0; margin-bottom: 10px; font-size: 17px; font-weight: 700; }
 .ghost-line { position: fixed; z-index: 40; transform: translate(-50%, -130%); max-width: 220px; padding: 8px 10px; background: var(--field); border: 1px solid var(--muted); border-left: 6px solid var(--c); font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; opacity: 0.8; }
 .ghost-line.over { border-color: var(--ink); border-left-color: var(--c); opacity: 1; }
 .sch .tl, .sch .tl-h span { background: var(--paper); }
-.sch .tl { border-color: var(--ink); }
+.sch .tl { border-color: var(--hair); }
 .sch .tl-h span { left: 3px; font-size: 10px; }
 .sch .tblock { left: 42px; right: 4px; }
 .sch .tl-now { left: 36px; }
