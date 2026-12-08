@@ -646,7 +646,7 @@
       return a.dl ? -1 : (b.dl ? 1 : 0);
     });
     var sb = S.goals.filter(function (g) { return g.status === 'standby'; });
-    var h = '<main class="list"><div class="top"><span class="eyebrow">' + esc(tr('app')) + '</span><div class="top-r"><button type="button" class="ghost-sm" data-a="open-settings">' + esc(tr('settings')) + '</button></div></div>';
+    var h = '<main class="list"><div class="top"><span class="eyebrow">' + esc(tr('app')) + '</span><div class="top-r home-r"><button type="button" class="ghost-sm" data-a="open-settings">' + esc(tr('settings')) + '</button><button type="button" class="ghost-sm tips-btn" data-a="home-tips">' + esc(tr('tips')) + '</button></div></div>';
     if (showA2hs()) h += '<aside class="a2hs"><div><div class="a2hs-t">' + esc(tr('a2hsT')) + '</div><div class="small">' + esc(tr('a2hsB')) + '</div></div><button type="button" class="a2hs-x" data-a="a2hs-close" aria-label="' + esc(tr('a2hsX')) + '">×</button></aside>';
     h += '<div class="vt tabs" role="group"><button type="button" class="' + (S.home !== 'time' ? 'sel' : '') + '" aria-pressed="' + (S.home !== 'time') + '" data-a="home-tab" data-v="lines">' + esc(tr('tabLines')) + '</button><button type="button" class="' + (S.home === 'time' ? 'sel' : '') + '" aria-pressed="' + (S.home === 'time') + '" data-a="home-tab" data-v="time">' + esc(tr('tabTime')) + '</button></div>';
     if (S.home === 'time') return h + vTimeline(null) + '<div style="height:48px"></div></main>';
@@ -1002,6 +1002,8 @@
       inner = '<div class="h3">' + esc(f.n.text) + '</div><div class="li-list">' + f.n.items.map(function (it, i) { return '<div class="li-row' + (it.d ? ' dn' : '') + (i === lcur ? ' now' : '') + '"><i class="li-bx' + (it.d ? ' k' : '') + '"></i><span>' + esc(it.t) + '</span></div>'; }).join('') + '</div><button type="button" class="b-text" data-a="close">' + esc(tr('close')) + '</button>';
     } else if (sh.type === 'tips') {
       inner = '<div class="h3">' + esc(tr('tipsTitle')) + '</div><ul class="tips-list"><li>' + esc(tr('tip1')) + '</li><li>' + esc(tr('tip2')) + '</li><li>' + esc(tr('tip4')) + '</li><li>' + esc(tr('tip3')) + '</li><li>' + esc(tr('tip5')) + '</li><li>' + esc(tr('tip6')) + '</li></ul><button type="button" class="b-primary" data-a="close">' + esc(tr('good')) + '</button>';
+    } else if (sh.type === 'htips') {
+      inner = '<div class="h3">' + esc(tr('tipsTitle')) + '</div><ul class="tips-list">' + (S.home === 'time' ? ['stip1', 'stip2', 'stip3', 'stip4', 'stip5'] : ['ltip1', 'ltip2', 'ltip3']).map(function (k) { return '<li>' + esc(tr(k)) + '</li>'; }).join('') + '</ul><button type="button" class="b-primary" data-a="close">' + esc(tr('good')) + '</button>';
     } else if (sh.type === 'day') {
       var row = function (lbl, key, val) { return '<div class="step-row"><span>' + esc(lbl) + '</span><div class="btns"><button type="button" class="mini" data-a="day-' + key + '" data-v="-1" aria-label="-1">−</button><span class="pct">' + fmtHour(val) + '</span><button type="button" class="mini" data-a="day-' + key + '" data-v="1" aria-label="+1">+</button></div></div>'; };
       inner = '<div class="h3 day-h"><span>' + esc(tr('dayTitle')) + '</span>' + dayToggle() + '</div><div class="small">' + esc(tr('dayNote')) + '</div>' + (S.dayOn === false ? '<div class="small">' + esc(tr('dayOffNote')) + '</div>' : row(tr('dayStart'), 's', S.day.s) + row(tr('dayEnd'), 'e', S.day.e)) + '<button type="button" class="b-primary" data-a="close">' + esc(tr('good')) + '</button>';
@@ -1450,6 +1452,7 @@
         return;
       case 'draft-del': S.drafts = S.drafts.filter(function (d) { return d.id !== id; }); save(); break;
       case 'open-settings': T.screen = 'settings'; T.msg = ''; break;
+      case 'home-tips': T.sheet = { type: 'htips' }; break;
       case 'a2hs-close': try { localStorage.setItem(A2HS_KEY, '1'); } catch (err) {} break;
       case 'set-lang': S.lang = v === 'zh' ? 'zh' : 'en'; save(); break;
       case 'set-fmt': S.fmt = v === '12' ? '12' : '24'; save(); break;
