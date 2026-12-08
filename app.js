@@ -559,38 +559,33 @@
   }
   var PALETTE = ['#142A6E', '#1A1D21', '#5C6166', '#FF8000', '#2E7D5B', '#8B2F6B'];
   function goalColor(g) { if (g.color) return g.color; var i = S.goals.indexOf(g); return COLORS[(i < 0 ? 0 : i) % COLORS.length]; }
-  /* side column of the home schedule: which lines are in, tap to open, drag one onto the table */
+  /* side column of the home schedule: drag a line straight onto the day; opening adds color and Add/Remove */
   function vRail() {
     var lines = goalsSorted().filter(function (g) { return !goalDone(g); });
-    var inn = lines.filter(function (g) { return S.placed.indexOf(g.id) >= 0; });
-    var h = '<aside class="rail"><button type="button" class="rail-box" data-a="rail" data-v="1" aria-expanded="' + !!T.rail + '"><span class="rail-h">' + esc(tr('schLines')) + ' ›</span>';
-    inn.slice(0, 5).forEach(function (g) { h += '<span class="rail-it" style="--c:' + goalColor(g) + '">' + esc(g.title) + '</span>'; });
-    h += '<span class="rail-more">' + esc(inn.length > 5 ? tr('moreN', { n: inn.length - 5 }) : tr('railMore')) + '</span></button>';
-    if (T.rail) {
-      h += '<div class="drawer"><i class="tread" aria-hidden="true"></i><div class="drawer-in"><div class="drawer-h"><span class="set-l">' + esc(tr('schLines')) + '</span><button type="button" class="a2hs-x" data-a="rail" data-v="0" aria-label="' + esc(tr('a2hsX')) + '">×</button></div>';
-      if (!lines.length) h += '<div class="small">' + esc(tr('noGoals')) + '</div>';
-      lines.forEach(function (g) {
-        var inIt = S.placed.indexOf(g.id) >= 0;
-        h += '<div class="dline' + (inIt ? ' in' : '') + '" data-gid="' + g.id + '" style="--c:' + goalColor(g) + '"><button type="button" class="swatch" data-a="line-color" data-id="' + g.id + '" aria-label="' + esc(tr('colorAria')) + '"></button><span class="dname">' + esc(g.title) + '</span><button type="button" class="mini" data-a="' + (inIt ? 'sch-out' : 'sch-in') + '" data-id="' + g.id + '">' + esc(inIt ? tr('takeOut') : tr('add')) + '</button></div>';
-      });
-      h += '<div class="small">' + esc(tr('dragHint')) + '</div><button type="button" class="mini" data-a="day-open">' + esc(tr('dayTitle')) + '</button></div><i class="tread" aria-hidden="true"></i></div>';
-    }
-    return h + '</aside>';
+    var open = !!T.rail, shown = open ? lines : lines.slice(0, 4);
+    var h = '<aside class="rail' + (open ? ' open' : '') + '"><i class="tread" aria-hidden="true"></i><div class="rail-in"><button type="button" class="rail-h" data-a="rail" data-v="' + (open ? '0' : '1') + '" aria-expanded="' + open + '"><span>' + esc(tr('schLines')) + '</span><span aria-hidden="true">' + (open ? '×' : '›') + '</span></button>';
+    if (!lines.length) h += '<div class="rail-note">' + esc(tr('noGoals')) + '</div>';
+    shown.forEach(function (g) {
+      var inIt = S.placed.indexOf(g.id) >= 0;
+      h += '<div class="dline' + (inIt ? ' in' : '') + '" data-gid="' + g.id + '" style="--c:' + goalColor(g) + '"><span class="dname">' + esc(g.title) + '</span>';
+      if (open) h += '<div class="dact"><button type="button" class="swatch" data-a="line-color" data-id="' + g.id + '" aria-label="' + esc(tr('colorAria')) + '"></button><button type="button" class="mini" data-a="' + (inIt ? 'sch-out' : 'sch-in') + '" data-id="' + g.id + '">' + esc(inIt ? tr('takeOut') : tr('add')) + '</button></div>';
+      h += '</div>';
+    });
+    if (open) h += '<div class="rail-note">' + esc(tr('dragHint')) + '</div>';
+    else h += '<button type="button" class="rail-more" data-a="rail" data-v="1">' + esc(lines.length > 4 ? tr('moreN', { n: lines.length - 4 }) : tr('railMore')) + '</button>';
+    return h + '</div><i class="tread" aria-hidden="true"></i></aside>';
   }
-  var ROLL = { duration: 380, easing: 'cubic-bezier(.3,.1,.25,1)' };
-  function rollDrawer(back, done) {
-    var dr = app.querySelector('.drawer');
-    if (!dr || reduce || !dr.animate) { if (done) done(); return; }
-    var w = dr.offsetWidth;
-    function go(el, from, to) {
-      var o = { duration: back ? 260 : ROLL.duration, easing: ROLL.easing, fill: back ? 'forwards' : 'none' };
-      return el.animate(back ? [to, from] : [from, to], o);
-    }
-    var a = go(dr, { clipPath: 'inset(0px ' + w + 'px 0px 0px)' }, { clipPath: 'inset(0px -8px -8px 0px)' });
-    go(dr.querySelector('.drawer-in'), { transform: 'translateX(' + (-w) + 'px)' }, { transform: 'translateX(0px)' });
-    Array.prototype.forEach.call(dr.querySelectorAll('.tread'), function (t) { go(t, { backgroundPosition: (-w) + 'px 0px' }, { backgroundPosition: '0px 0px' }); });
-    if (done) setTimeout(done, 270);
-    return a;
+  function rollRail(from, back, done) {
+    var el = app.querySelector('.rail');
+    if (!el || reduce || !el.animate) { if (done) done(); return; }
+    var d = Math.max(0, el.offsetHeight - from), o = { duration: back ? 240 : 360, easing: 'cubic-bezier(.3,.1,.25,1)', fill: back ? 'forwards' : 'none' };
+    if (!d) { if (done) done(); return; }
+    function go(node, a, b) { node.animate(back ? [b, a] : [a, b], o); }
+    var treads = el.querySelectorAll('.tread');
+    go(el.querySelector('.rail-in'), { clipPath: 'inset(0px 0px ' + d + 'px 0px)' }, { clipPath: 'inset(0px 0px 0px 0px)' });
+    go(treads[1], { transform: 'translateY(' + (-d) + 'px)', backgroundPosition: (-d) + 'px 0px' }, { transform: 'translateY(0px)', backgroundPosition: '0px 0px' });
+    go(treads[0], { backgroundPosition: (-d) + 'px 0px' }, { backgroundPosition: '0px 0px' });
+    if (done) setTimeout(done, o.duration + 10);
   }
   function vTimeline(fid) {
     var sch = buildSchedule(fid), now = Date.now();
@@ -1489,9 +1484,16 @@
       case 'sch-today': T.schedDay = 0; break;
       case 'home-tab': S.home = v === 'time' ? 'time' : 'lines'; T.scrollNow = S.home === 'time'; T.rail = false; save(); break;
       case 'rail':
-        if (v === '1' && !T.rail) { T.rail = true; render(); rollDrawer(false); return; }
-        if (!T.rail) return;
-        rollDrawer(true, function () { T.rail = false; render(); });
+        (function () {
+          var el = app.querySelector('.rail'), h0 = el ? el.offsetHeight : 0;
+          if (v === '1') { if (T.rail) return; T.rail = true; render(); rollRail(h0, false); return; }
+          if (!T.rail) return;
+          /* measure the closed column first, then roll back up to it */
+          T.rail = false; render();
+          var h1 = app.querySelector('.rail').offsetHeight;
+          T.rail = true; render();
+          rollRail(h1, true, function () { T.rail = false; render(); });
+        })();
         return;
       case 'sch-in': if (S.placed.indexOf(id) < 0) S.placed.push(id); delete S.from[id]; save(); break;
       case 'sch-out':
@@ -1770,10 +1772,7 @@
     if (!D) return;
     clearTimeout(D.timer); clearInterval(D.auto);
     if (D.ghost) D.ghost.remove();
-    if (D.active) {
-      D.el.style.transform = ''; D.el.classList.remove('dragging');
-      var dr = app.querySelector('.drawer'); if (dr) dr.classList.remove('away');
-    }
+    if (D.active) { D.el.style.transform = ''; D.el.classList.remove('dragging'); }
     D = null;
   }
   function updateDrag() {
@@ -1795,19 +1794,19 @@
   app.addEventListener('pointerdown', function (e) {
     if (D || (e.pointerType === 'mouse' && e.button !== 0) || !e.target.closest) return;
     var el = e.target.closest('.tblock'), row = el ? null : e.target.closest('.dline');
-    if (row && e.target.closest('button')) row = null;
+    if (row && e.target.closest('button')) row = null; /* the color square and Add/Remove stay taps */
     if ((!el && !row) || (el && el.classList.contains('started'))) return;
     el = el || row;
     D = { kind: row ? 'line' : 'step', el: el, id: row ? row.dataset.gid : el.dataset.id, sx: e.clientX, sy: e.clientY, lastX: e.clientX, lastY: e.clientY, pid: e.pointerId, active: false, scroll0: window.scrollY, at: null };
-    D.timer = setTimeout(function () {
-      if (!D) return;
+    D.start = function () {
+      if (!D || D.active) return;
+      clearTimeout(D.timer);
       D.active = true;
       if (D.kind === 'step') el.classList.add('dragging');
       else {
         D.label = el.querySelector('.dname').textContent;
         D.ghost = document.createElement('div'); D.ghost.className = 'ghost-line'; D.ghost.style.setProperty('--c', el.style.getPropertyValue('--c'));
         document.body.appendChild(D.ghost);
-        var dr = app.querySelector('.drawer'); if (dr) dr.classList.add('away');
       }
       try { el.setPointerCapture(D.pid); } catch (x) {}
       try { if (navigator.vibrate) navigator.vibrate(15); } catch (x) {}
@@ -1817,11 +1816,17 @@
         updateDrag();
       }, 16);
       updateDrag();
-    }, 320);
+    };
+    D.timer = setTimeout(D.start, 320);
   });
   app.addEventListener('pointermove', function (e) {
     if (!D) return;
-    if (!D.active) { if (Math.abs(e.clientX - D.sx) > 8 || Math.abs(e.clientY - D.sy) > 8) stopDrag(); return; }
+    if (!D.active) {
+      var dx = e.clientX - D.sx, dy = e.clientY - D.sy;
+      if (D.kind === 'line' && dx > 8 && dx > Math.abs(dy)) { D.lastX = e.clientX; D.lastY = e.clientY; D.start(); }
+      else if (Math.abs(dx) > 8 || Math.abs(dy) > 8) stopDrag();
+      return;
+    }
     D.lastX = e.clientX; D.lastY = e.clientY; updateDrag();
   });
   app.addEventListener('pointerup', function () {
