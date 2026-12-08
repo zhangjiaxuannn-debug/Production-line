@@ -647,9 +647,6 @@ legend { padding: 0; margin-bottom: 10px; font-size: 17px; font-weight: 700; }
 .tblock { border-color: var(--c, var(--ink)); background: color-mix(in srgb, var(--c, #1A1D21) 10%, #FFFFFF); }
 .tblock.locked { opacity: 0.6; background: color-mix(in srgb, var(--c, #1A1D21) 7%, #FFFFFF); }
 .tblock.started { background: var(--ink); }
-/* home header: Tips sits under Settings, same plain style as on the setup screen */
-.top-r.home-r { flex-direction: column; align-items: flex-end; gap: 0; }
-
-.list > .top:has(.home-r) { align-items: flex-start; }
-.list > .top:has(.home-r) .eyebrow { line-height: 44px; }
-.home-r .tips-btn { margin-top: -12px; padding: 0 8px; }
+/* home: Tips on the tabs row, at the right edge; the tabs stay centered */
+.tabrow { position: relative; display: flex; flex-direction: column; }
+.tabrow .tips-btn { position: absolute; right: 0; top: 13px; margin: 0; padding: 0 4px; }

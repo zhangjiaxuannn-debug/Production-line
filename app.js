@@ -646,9 +646,9 @@
       return a.dl ? -1 : (b.dl ? 1 : 0);
     });
     var sb = S.goals.filter(function (g) { return g.status === 'standby'; });
-    var h = '<main class="list"><div class="top"><span class="eyebrow">' + esc(tr('app')) + '</span><div class="top-r home-r"><button type="button" class="ghost-sm" data-a="open-settings">' + esc(tr('settings')) + '</button><button type="button" class="ghost-sm tips-btn" data-a="home-tips">' + esc(tr('tips')) + '</button></div></div>';
+    var h = '<main class="list"><div class="top"><span class="eyebrow">' + esc(tr('app')) + '</span><div class="top-r"><button type="button" class="ghost-sm" data-a="open-settings">' + esc(tr('settings')) + '</button></div></div>';
     if (showA2hs()) h += '<aside class="a2hs"><div><div class="a2hs-t">' + esc(tr('a2hsT')) + '</div><div class="small">' + esc(tr('a2hsB')) + '</div></div><button type="button" class="a2hs-x" data-a="a2hs-close" aria-label="' + esc(tr('a2hsX')) + '">×</button></aside>';
-    h += '<div class="vt tabs" role="group"><button type="button" class="' + (S.home !== 'time' ? 'sel' : '') + '" aria-pressed="' + (S.home !== 'time') + '" data-a="home-tab" data-v="lines">' + esc(tr('tabLines')) + '</button><button type="button" class="' + (S.home === 'time' ? 'sel' : '') + '" aria-pressed="' + (S.home === 'time') + '" data-a="home-tab" data-v="time">' + esc(tr('tabTime')) + '</button></div>';
+    h += '<div class="tabrow"><div class="vt tabs" role="group"><button type="button" class="' + (S.home !== 'time' ? 'sel' : '') + '" aria-pressed="' + (S.home !== 'time') + '" data-a="home-tab" data-v="lines">' + esc(tr('tabLines')) + '</button><button type="button" class="' + (S.home === 'time' ? 'sel' : '') + '" aria-pressed="' + (S.home === 'time') + '" data-a="home-tab" data-v="time">' + esc(tr('tabTime')) + '</button></div><button type="button" class="ghost-sm tips-btn" data-a="home-tips">' + esc(tr('tips')) + '</button></div>';
     if (S.home === 'time') return h + vTimeline(null) + '<div style="height:48px"></div></main>';
     if (!S.goals.length) h += '<div class="small">' + esc(tr('noGoals')) + '</div>';
     act.forEach(function (g) { h += gcard(g); });
