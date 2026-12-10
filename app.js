@@ -307,7 +307,8 @@
   }
   function mxHtml(cls, extra) { return '<div class="mx' + (cls ? ' ' + cls : '') + '" ' + (extra || '') + '><i class="tri l"></i><i class="core"></i><i class="tri r"></i></div>'; }
   /* ---------- belts: one SVG per merge, straight runs and corners are one path ---------- */
-  var DROP = 32, BUSH = 16, INH = 20;
+  /* tall enough that the merger never sits under a plus: the step above has its plus 8 to 26 px below it, the step below 8 to 26 px above it */
+  var DROP = 40, BUSH = 16, INH = 42;
   function gapHtml(n, lits, ds, allLit, o) {
     var H = n > 1 ? DROP + BUSH + INH : DROP;
     return '<div class="gap" data-n="' + n + '" data-lit="' + lits.join(',') + '" data-ds="' + ds.join(',') + '" data-all="' + (allLit ? 1 : 0) + '" data-mv="' + o.mv + '" data-pw="' + (o.pw ? 1 : 0) + '"' + (o.bk ? ' data-bk="' + esc(o.bk) + '"' : '') + ' style="height:' + H + 'px">' +
