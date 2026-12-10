@@ -1257,12 +1257,15 @@
       }
       h += suPlus(n, parent, idx, sibs) + '</div>';
     } else if (n.state === 'product') {
-      h += '<div class="prod-wrap"><div class="bx prod" data-k="goalbox" style="--d:' + ((md + 1) * step) + 'ms"><span class="k">' + esc(tr('product')) + '</span><span class="t">' + esc(su.goal) + '</span><i class="fill"></i></div>';
+      var gsel = su.phase === 'chain' && su.sel === 'root';
+      h += '<div class="prod-wrap' + (gsel ? ' act' : '') + '"><div class="bx prod' + (su.phase === 'chain' ? ' pick' : '') + '" data-k="goalbox"' + (su.phase === 'chain' ? ' role="button" tabindex="0" data-a="su-edit" data-id="root"' : '') + ' style="--d:' + ((md + 1) * step) + 'ms"><span class="k">' + esc(tr('product')) + '</span><span class="t">' + esc(su.goal) + '</span><i class="fill"></i></div>';
       if (su.dl) {
         var msl = Math.max(0, dlEndOf(su.dl, su.dlh) - Date.now()), days = Math.ceil(msl / 86400000);
         var frac = Math.max(0.06, Math.min(1, days / 30));
         h += '<div class="dl" data-k="dl" data-d="260"><i class="bar"><i style="width:' + Math.round(frac * 100) + '%"></i></i><span>' + (msl < 86400000 ? leftTextMs(msl) : days + (S.lang === 'zh' ? ' 天' : ' d')) + '</span></div>';
       }
+      /* the goal can be picked too: its + adds a step right before it */
+      if (gsel) h += '<button type="button" class="pp up" data-a="su-add-up" data-id="root" aria-label="' + esc(tr('addUp')) + '"><span class="hit"></span></button>';
       h += '</div>';
     } else {
       h += '<div class="bx node start' + actCls + (n.mins == null ? ' untimed' : '') + (T.link && T.link.first === n.id ? ' lk-a' : '') + '" data-nid="' + n.id + '" data-k="b-' + n.id + '" role="button" tabindex="0" data-a="su-edit" data-id="' + n.id + '">';
@@ -1822,6 +1825,7 @@
         T.sheet = { type: 'sumins', id: id }; render(); return;
       case 'su-edit':
         if (su.phase !== 'chain') return;
+        if (id === 'root') { if (T.link && T.link.on) return; su.sel = su.sel === 'root' ? null : 'root'; su.focus = null; render(); return; }
         if (T.link && T.link.on) { lkPick(id); return; }
         f = suFind(id); if (!f || f.n.state !== 'set') return;
         if (su.sel !== id) { su.sel = id; setCenter(id); render(); return; }

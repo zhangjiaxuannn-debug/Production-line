@@ -675,3 +675,8 @@ legend { padding: 0; margin-bottom: 10px; font-size: 17px; font-weight: 700; }
 .qwrap:has(.q-side) .q-row { display: block; }
 .qwrap:has(.q-side) .q-side { float: right; margin: 0 0 6px 12px; }
 .qwrap:has(.q-side) .qs { margin-top: 8px; }
+/* the goal box can be picked: a ring like other picked boxes, and a + above it */
+.bx.prod.pick { cursor: pointer; }
+.prod-wrap.act { z-index: 6; }
+.prod-wrap.act .bx.prod { outline: 2px solid var(--navy); outline-offset: 3px; }
+.prod-wrap > .pp.up { left: 110px; }
