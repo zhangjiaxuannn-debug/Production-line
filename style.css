@@ -682,3 +682,6 @@ legend { padding: 0; margin-bottom: 10px; font-size: 17px; font-weight: 700; }
 .prod-wrap > .pp.up { left: 110px; }
 /* each sentence of the small text starts its own line */
 .qwrap .qs { white-space: pre-line; text-align: left; }
+/* line page: the deadline tag opens the deadline sheet */
+.dl-btn { border: 0; cursor: pointer; }
+.dl-add { background: none; cursor: pointer; }

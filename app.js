@@ -168,10 +168,12 @@
     var hh = Math.floor(t / 60), mm = t % 60;
     return tr('estNeed', { t: (hh ? hh + ' h' : '') + (hh && mm ? ' ' : '') + (mm ? mm + ' min' : '') });
   }
-  function metaHtml(g, d) {
+  function metaHtml(g, d, ed) {
     var e = estText(g);
-    if (d === null && !e) return '';
-    return '<div class="meta">' + (d !== null ? '<span class="days">' + esc(daysText(g)) + '</span>' : '') + (e ? '<span class="est">' + esc(e) + '</span>' : '') + '</div>';
+    if (d === null && !e && !ed) return '';
+    /* on the line page the deadline tag is a button: tap it to change or remove the deadline, or to add one */
+    var dl = d !== null ? (ed ? '<button type="button" class="days dl-btn" data-a="dl-edit">' + esc(daysText(g)) + '</button>' : '<span class="days">' + esc(daysText(g)) + '</span>') : (ed ? '<button type="button" class="est dl-add" data-a="dl-edit">' + esc(tr('dlAdd')) + '</button>' : '');
+    return '<div class="meta">' + dl + (e ? '<span class="est">' + esc(e) + '</span>' : '') + '</div>';
   }
   /* hours:minutes:seconds, as the timer and the time labels show it; people still type plain minutes */
   function clock(sec) { sec = Math.max(0, Math.round(sec)); var h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), q = sec % 60; return h + ':' + (m < 10 ? '0' : '') + m + ':' + (q < 10 ? '0' : '') + q; }
@@ -883,7 +885,7 @@
     var p = progress(g), d = daysLeft(g);
     var h = '<main class="line"><div class="top"><button type="button" class="ghost-sm" data-a="home">‹ ' + esc(tr('back')) + '</button><div class="top-r"><div class="vt" role="group"><button type="button" class="' + (S.view === 'focus' ? 'sel' : '') + '" aria-pressed="' + (S.view === 'focus') + '" data-a="view" data-v="focus">' + esc(tr('focus')) + '</button><button type="button" class="' + (S.view === 'full' ? 'sel' : '') + '" aria-pressed="' + (S.view === 'full') + '" data-a="view" data-v="full">' + esc(tr('full')) + '</button><button type="button" class="' + (S.view === 'time' ? 'sel' : '') + '" aria-pressed="' + (S.view === 'time') + '" data-a="view" data-v="time">' + esc(tr('timeTab')) + '</button></div><button type="button" class="ghost-sm" data-a="gmenu" aria-label="' + esc(tr('goalMenu')) + '">⋯</button></div></div>';
     h += '<header class="head"><div class="goal-head"><div class="goal-t">' + esc(g.title) + '</div><button type="button" class="ghost-sm" data-a="line-edit">' + esc(tr('editSteps')) + '</button></div>';
-    h += metaHtml(g, d);
+    h += metaHtml(g, d, true);
     h += '<div class="bar-row"><div class="bar"><i style="width:' + p.pct + '%"></i></div><span class="pct">' + p.pct + '%</span></div></header>';
     if (g.status === 'standby') h += '<div class="standby-bar"><span>' + esc(tr('onStandby')) + '</span><button type="button" data-a="resume" data-id="' + g.id + '">' + esc(tr('resume')) + '</button></div>';
     h += S.view === 'full' ? vTree(g) : (S.view === 'time' ? vTimeline(g.id) : vFocus(g));
@@ -1125,6 +1127,13 @@
     } else if (sh.type === 'hdel') {
       f = gById(sh.id); if (!f) return '';
       inner = '<div class="preview">' + esc(f.title) + '</div><div class="h3">' + esc(tr('delAsk')) + '</div><div class="btns"><button type="button" class="b-primary" data-a="hdel-yes" data-id="' + f.id + '">' + esc(tr('del')) + '</button><button type="button" class="b-outline" data-a="close">' + esc(tr('cancel')) + '</button></div>';
+    } else if (sh.type === 'dl') {
+      var dc = T.dlCal || {}, hasDl = !!(gById(S.cur) || {}).dl;
+      inner = '<div class="h3">' + esc(tr('dlLabel')) + '</div>' + calHtml(dc, 'dl-cal') +
+        '<div class="step-row"><span class="small">' + esc(tr('dlHourS')) + '</span><div class="btns"><button type="button" class="mini" data-a="dl-h" data-v="-1" aria-label="-1">−</button><span class="pct">' + esc(dc.dlh == null ? tr('dlEndDay') : fmtHour(dc.dlh)) + '</span><button type="button" class="mini" data-a="dl-h" data-v="1" aria-label="+1">+</button></div></div>' +
+        '<button type="button" class="b-primary" data-a="dl-save"' + (dc.date ? '' : ' disabled') + '>' + esc(tr('save')) + '</button>' +
+        (hasDl ? '<button type="button" class="b-outline" data-a="dl-clear">' + esc(tr('dlRemove')) + '</button>' : '') +
+        '<button type="button" class="b-text" data-a="close">' + esc(tr('cancel')) + '</button>';
     } else if (sh.type === 'schcal') {
       inner = '<div class="h3">' + esc(tr('pickDate')) + '</div>' + calHtml(T.schCal || (T.schCal = { calY: null, calM: null, date: '' }), 'sch-cal') + '<button type="button" class="b-text" data-a="close">' + esc(tr('close')) + '</button>';
     } else if (sh.type === 'li') {
@@ -1652,6 +1661,21 @@
         buildSchedule(T.screen === 'line' ? S.cur : null).forEach(function (b) { if (!b.unfit) S.frozen[b.n.id] = [b.start, b.end]; });
         S.pause = todayKey(); save(); break;
       case 'resume-today': S.pause = ''; S.frozen = {}; save(); break;
+      case 'dl-edit':
+        (function () {
+          var g = gById(S.cur); if (!g) return;
+          var y = null, m = null;
+          if (g.dl) { var pz = String(g.dl).split('-'); y = +pz[0]; m = +pz[1] - 1; }
+          T.dlCal = { calY: y, calM: m, date: g.dl || '', dlh: g.dlh == null ? null : g.dlh };
+          T.sheet = { type: 'dl' };
+        })();
+        break;
+      case 'dl-cal-prev': if (T.dlCal) { T.dlCal.calM--; if (T.dlCal.calM < 0) { T.dlCal.calM = 11; T.dlCal.calY--; } } break;
+      case 'dl-cal-next': if (T.dlCal) { T.dlCal.calM++; if (T.dlCal.calM > 11) { T.dlCal.calM = 0; T.dlCal.calY++; } } break;
+      case 'dl-cal-pick': if (T.dlCal) T.dlCal.date = v; break;
+      case 'dl-h': if (T.dlCal) T.dlCal.dlh = (function (c, dv) { var k = c == null ? -1 : c; k += dv; if (k > 23) return null; if (k < -1) return 23; return k < 0 ? null : k; })(T.dlCal.dlh, +v); break;
+      case 'dl-save': (function () { var g = gById(S.cur), dc = T.dlCal; if (!g || !dc || !dc.date) return; g.dl = dc.date; g.dlh = dc.dlh; save(); T.sheet = null; T.dlCal = null; })(); break;
+      case 'dl-clear': (function () { var g = gById(S.cur); if (!g) return; g.dl = null; g.dlh = null; save(); T.sheet = null; T.dlCal = null; })(); break;
       case 'sch-cal': T.schCal = { calY: null, calM: null, date: '' }; T.sheet = { type: 'schcal' }; break;
       case 'sch-cal-prev': if (T.schCal) { T.schCal.calM--; if (T.schCal.calM < 0) { T.schCal.calM = 11; T.schCal.calY--; } } break;
       case 'sch-cal-next': if (T.schCal) { T.schCal.calM++; if (T.schCal.calM > 11) { T.schCal.calM = 0; T.schCal.calY++; } } break;
