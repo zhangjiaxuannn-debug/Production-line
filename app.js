@@ -423,7 +423,8 @@
     function belt(pts, lit) {
       var d = roundPath(pts, 12);
       o += '<path d="' + d + '"/>'; f += '<path d="' + d + '"/>';
-      if (lit) l += '<path d="' + d + '"/>';
+      /* pathLength 1: the lime fill is one solid dash, like the other belts */
+      if (lit) l += '<path pathLength="1" d="' + d + '"/>';
       t += '<path class="' + (mv || lit ? 'mv' : '') + '" d="' + d + '"/>';
     }
     function mxAt(x, y, cls, lit) { sq += '<div class="mx lk-mx' + cls + (lit ? ' lit' : '') + '" style="left:' + (x - 10) + 'px;top:' + (y - 10) + 'px"><i class="tri l"></i><i class="core"></i><i class="tri r"></i></div>'; }
