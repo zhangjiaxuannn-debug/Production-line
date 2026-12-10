@@ -1326,7 +1326,7 @@
     var su = T.setup;
     if (su.phase === 'done') return '';
     if (!suFirstDraft() && suMissing() > 0) return tr('subMins');
-    return tr('subAdd') + (S.clockSeen ? '' : ' ' + tr('subClock'));
+    return tr('subAdd') + (S.clockSeen ? '' : '\n' + tr('subClock'));
   }
   function suChainView() {
     var su = T.setup, md = suDepth(su.root), q = suHeading();

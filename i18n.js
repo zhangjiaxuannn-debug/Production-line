@@ -127,7 +127,7 @@ window.STR = {
   pickDate: ['Pick a day', '选一天'],
   prevMonth: ['Previous month', '上个月'],
   nextMonth: ['Next month', '下个月'],
-  subAdd: ['Break your goal into steps. What needs to happen right before it?', '把目标拆成步骤：它的前一步是什么？'],
+  subAdd: ['Break your goal into steps.\nWhat needs to happen right before it?', '把目标拆成步骤。\n它的前一步是什么？'],
   subClock: ['Tap the clock beside a step to set its time.', '点步骤旁边的钟表，设定所需时间。'],
   subMins: ['Tap "+ min" to set how long a step takes', '点「+ 时长」设定每步要多久'],
   setTime: ['Set time', '设定时间'],

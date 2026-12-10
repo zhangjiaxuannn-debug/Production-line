@@ -680,3 +680,5 @@ legend { padding: 0; margin-bottom: 10px; font-size: 17px; font-weight: 700; }
 .prod-wrap.act { z-index: 6; }
 .prod-wrap.act .bx.prod { outline: 2px solid var(--navy); outline-offset: 3px; }
 .prod-wrap > .pp.up { left: 110px; }
+/* each sentence of the small text starts its own line */
+.qwrap .qs { white-space: pre-line; text-align: left; }
