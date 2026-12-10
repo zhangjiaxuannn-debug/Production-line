@@ -131,6 +131,7 @@ window.STR = {
   subClock: ['Tap the clock beside a step to set its time.', '点步骤旁边的钟表，设定所需时间。'],
   subMins: ['Tap "+ min" to set how long a step takes', '点「+ 时长」设定每步要多久'],
   setTime: ['Set time', '设定时间'],
+  doneEdit: ['Done', '完成'],
   na: ['Skip', '跳过'],
   tagStartNA: ['Start now', '现在开始'],
   qHowAll: ['How long will each step take?', '每一步要做多久？'],

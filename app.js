@@ -6,6 +6,7 @@
   var app = document.getElementById('app');
   var overlay = document.getElementById('overlay');
   var ARROW = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="square" aria-hidden="true"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg>';
+  var CHECK = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="square" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
   var CLOCK = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="square" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
   var PLAY = '<svg width="8" height="8" viewBox="0 0 8 8" aria-hidden="true"><path d="M1 0 L8 4 L1 8 Z" fill="currentColor"/></svg>';
   var PAUSE = '<svg width="8" height="8" viewBox="0 0 8 8" aria-hidden="true"><rect width="3" height="8" fill="currentColor"/><rect x="5" width="3" height="8" fill="currentColor"/></svg>';
@@ -1248,7 +1249,7 @@
     }
     if (n.state === 'draft') {
       h += '<div class="bx draft' + actCls + '" data-nid="' + n.id + '" data-k="b-' + n.id + '"><input id="in-' + n.id + '" class="field" data-sid="' + n.id + '" enterkeyhint="done" autocomplete="off" placeholder="' + esc(tr('write')) + '" value="' + esc(n.text) + '">' +
-        '<button type="button" class="ok" id="ok-' + n.id + '" data-a="su-confirm" data-id="' + n.id + '" aria-label="' + esc(tr('setTime')) + '"' + (n.text.trim() ? '' : ' hidden') + '>' + CLOCK + '</button>';
+        '<button type="button" class="ok" id="ok-' + n.id + '" data-a="su-confirm" data-id="' + n.id + '" aria-label="' + esc(tr(n.mins != null ? 'doneEdit' : 'setTime')) + '"' + (n.text.trim() ? '' : ' hidden') + '>' + (n.mins != null ? CHECK : CLOCK) + '</button>';
       if (actCls) {
         var isList = n.kind === 'list';
         h += '<div class="dpanel"><div class="pk-lbl">' + esc(tr('typeLbl')) + '</div><div class="kind-seg"><button type="button" class="' + (isList ? '' : 'on') + '" data-a="su-kind" data-id="' + n.id + '" data-v="task" aria-pressed="' + (!isList) + '">' + esc(tr('kindTask')) + '</button><button type="button" class="' + (isList ? 'on' : '') + '" data-a="su-kind" data-id="' + n.id + '" data-v="list" aria-pressed="' + isList + '">' + esc(tr('kindList')) + '</button></div>';
@@ -1782,8 +1783,8 @@
         su.dlh = su.dlh == null ? (v === 'pm' ? 12 : 0) : (su.dlh % 12) + (v === 'pm' ? 12 : 0); render(); return;
       case 'su-dl-go': if (!su.date) return; suPush(); su.dl = su.date; suToChain(); return;
       case 'su-confirm':
-        suConfirm(id);
-        (function () { var c = suFind(id); if (c && c.n.state === 'set') { T.sheet = { type: 'sumins', id: id }; render(); } })();
+        /* a step that already has a time keeps it: the button is a check, and the time tag still opens the picker */
+        (function () { var had = suFind(id), timed = had && had.n.mins != null; suConfirm(id); var c = suFind(id); if (c && c.n.state === 'set' && !timed) { T.sheet = { type: 'sumins', id: id }; render(); } })();
         return;
       case 'su-split':
         f = suFind(id); if (!f) return;
