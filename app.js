@@ -1364,7 +1364,7 @@
     }
     suPush();
     if (lines) { f.n.items = lines; f.n.rep = null; } else { delete f.n.items; delete f.n.kind; }
-    delete f.n.itemsText;
+    delete f.n.itemsText; delete f.n.prevText;
     f.n.text = f.n.text.trim(); f.n.state = 'set';
     var nf = suNextFocus(); if (!nf) T.setup.sel = id;
     render(nf);
@@ -1565,6 +1565,19 @@
   });
   function suGoalOk() { var su = T.setup; if (!su || !su.goal.trim() || su.phase !== 'goal') return; suPush(); su.phase = 'deadline'; render(); }
 
+  /* editing a step that was already written: a tap anywhere outside its box ends the edit and the time shows again */
+  document.addEventListener('pointerdown', function (e) {
+    var su = T.setup; if (T.screen !== 'setup' || !su || su.phase !== 'chain' || !su.focus || T.sheet) return;
+    var f = suFind(su.focus); if (!f || f.n.state !== 'draft' || f.n.prevText == null) return;
+    var bx = app.querySelector('[data-nid="' + f.n.id + '"]');
+    if (bx && bx.contains(e.target)) return;
+    if (e.target.closest && e.target.closest('.sheet, .scrim')) return;
+    var txt = (document.getElementById('in-' + f.n.id) || {}).value;
+    if (txt != null) f.n.text = txt;
+    if (f.n.text.trim() && !(f.n.kind === 'list' && !String(f.n.itemsText || '').length && !(f.n.items || []).length)) { suConfirm(f.n.id); return; }
+    f.n.text = f.n.prevText; delete f.n.prevText; delete f.n.itemsText; if (f.n.items) delete f.n.kind;
+    f.n.state = 'set'; su.focus = null; render();
+  }, true);
   /* home: hold a line card (touch or left mouse button) or right-click it to delete it */
   var lp = { timer: 0, x: 0, y: 0 };
   function lpAsk(card) {
@@ -1876,7 +1889,7 @@
         if (su.sel !== id) { su.sel = id; setCenter(id); render(); return; }
         suPush();
         if (f.n.items) { f.n.kind = 'list'; f.n.itemsText = f.n.items.join(String.fromCharCode(10)); }
-        f.n.state = 'draft'; su.focus = f.n.id; su.sel = null; setCenter(f.n.id); render('in-' + f.n.id); return;
+        f.n.prevText = f.n.text; f.n.state = 'draft'; su.focus = f.n.id; su.sel = null; setCenter(f.n.id); render('in-' + f.n.id); return;
       case 'line-edit':
         (function () { var lg = gById(S.cur); if (!lg) return; save(); T.setup = suFromGoal(lg); T.screen = 'setup'; T.sheet = null; T.msg = ''; })();
         break;
