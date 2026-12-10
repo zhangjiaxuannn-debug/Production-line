@@ -125,6 +125,7 @@
   function nodesOf(g) { return Object.keys(g.nodes).map(function (k) { return g.nodes[k]; }); }
   function isDone(n) { return n.status === 'done'; }
   /* a list step: one step made of several small items, each with the same time */
+  function itemName(it, i) { return it.t || String(i + 1); }
   function itemsLeft(n) { return n.items ? n.items.filter(function (i) { return !i.d; }).length : 0; }
   function listCur(n) { if (!n.items) return -1; for (var i = 0; i < n.items.length; i++) if (!n.items[i].d) return i; return -1; }
   function schedMins(n) { var m = n.mins || 15; return n.items ? m * Math.max(1, itemsLeft(n)) : m; }
@@ -768,7 +769,7 @@
       '<div class="lbl">' + esc(n.text) + '</div>';
     if (n.items && listCur(n) >= 0) {
       var lci = listCur(n);
-      h += '<div class="li-cur">' + esc(n.items[lci].t) + '</div><div class="li-pos"><span>' + esc(tr('itemOf', { a: lci + 1, b: n.items.length })) + '</span><button type="button" class="li-all" data-a="li-all" data-id="' + n.id + '">' + esc(tr('seeAll', { n: n.items.length })) + '</button></div>';
+      h += '<div class="li-cur">' + esc(itemName(n.items[lci], lci)) + '</div><div class="li-pos"><span>' + esc(tr('itemOf', { a: lci + 1, b: n.items.length })) + '</span><button type="button" class="li-all" data-a="li-all" data-id="' + n.id + '">' + esc(tr('seeAll', { n: n.items.length })) + '</button></div>';
     }
     if (rec) h += '<div class="mins">' + esc(repLabel(n)) + '</div>';
     if (n.prevMins) h += '<span class="adj chg">' + minsHtml(n) + '</span>';
@@ -1070,7 +1071,7 @@
     } else if (sh.type === 'li') {
       f = findNode(sh.id); if (!f || !f.n.items) return '';
       var lcur = listCur(f.n);
-      inner = '<div class="h3">' + esc(f.n.text) + '</div><div class="li-list">' + f.n.items.map(function (it, i) { return '<div class="li-row' + (it.d ? ' dn' : '') + (i === lcur ? ' now' : '') + '"><i class="li-bx' + (it.d ? ' k' : '') + '"></i><span>' + esc(it.t) + '</span></div>'; }).join('') + '</div><button type="button" class="b-text" data-a="close">' + esc(tr('close')) + '</button>';
+      inner = '<div class="h3">' + esc(f.n.text) + '</div><div class="li-list">' + f.n.items.map(function (it, i) { return '<div class="li-row' + (it.d ? ' dn' : '') + (i === lcur ? ' now' : '') + '"><i class="li-bx' + (it.d ? ' k' : '') + '"></i><span>' + esc(itemName(it, i)) + '</span></div>'; }).join('') + '</div><button type="button" class="b-text" data-a="close">' + esc(tr('close')) + '</button>';
     } else if (sh.type === 'tips') {
       inner = '<div class="h3">' + esc(tr('tipsTitle')) + '</div><ul class="tips-list"><li>' + esc(tr('tip1')) + '</li><li>' + esc(tr('tip2')) + '</li><li>' + esc(tr('tip4')) + '</li><li>' + esc(tr('tip3')) + '</li><li>' + esc(tr('tip5')) + '</li><li>' + esc(tr('tip6')) + '</li><li>' + esc(tr('tip7')) + '</li></ul><button type="button" class="b-primary" data-a="close">' + esc(tr('good')) + '</button>';
     } else if (sh.type === 'htips') {
@@ -1251,7 +1252,7 @@
       if (actCls) {
         var isList = n.kind === 'list';
         h += '<div class="dpanel"><div class="pk-lbl">' + esc(tr('typeLbl')) + '</div><div class="kind-seg"><button type="button" class="' + (isList ? '' : 'on') + '" data-a="su-kind" data-id="' + n.id + '" data-v="task" aria-pressed="' + (!isList) + '">' + esc(tr('kindTask')) + '</button><button type="button" class="' + (isList ? 'on' : '') + '" data-a="su-kind" data-id="' + n.id + '" data-v="list" aria-pressed="' + isList + '">' + esc(tr('kindList')) + '</button></div>';
-        if (isList) { var lm = (function () { var q = String(n.itemsText || '').split(String.fromCharCode(10)).length, g = []; for (var z = 1; z <= q; z++) g.push(z); return { n: q, g: g.join(String.fromCharCode(10)) }; })(); h += '<div class="pk-lbl li-lbl">' + esc(tr('listLines')).replace('{k}', ENTER_IC) + '</div><div class="li-wrap"><div class="li-gut" id="lg-' + n.id + '" aria-hidden="true">' + lm.g + '</div><textarea id="li-' + n.id + '" class="li-ta" rows="' + lm.n + '" wrap="off" data-lid="' + n.id + '" aria-label="' + esc(tr('listLines')).replace('{k}', '') + '">' + esc(n.itemsText || '') + '</textarea></div>'; }
+        if (isList) { var lm = (function () { var q = String(n.itemsText || '').split(String.fromCharCode(10)).length, g = []; for (var z = 1; z <= q; z++) g.push(z); return { n: q, g: g.join(String.fromCharCode(10)) }; })(); h += '<div class="pk-lbl li-lbl">' + esc(tr('listLines')).replace('{k}', ENTER_IC) + '</div><div class="li-wrap"><div class="li-gut" id="lg-' + n.id + '" aria-hidden="true">' + lm.g + '</div><textarea id="li-' + n.id + '" class="li-ta" rows="' + lm.n + '" wrap="off" data-lid="' + n.id + '" aria-label="' + esc(tr('listLines')).replace('{k}', '') + '">' + String.fromCharCode(10) + esc(n.itemsText || '') + '</textarea></div>'; }
         h += '</div>';
       }
       h += suPlus(n, parent, idx, sibs) + '</div>';
@@ -1308,7 +1309,9 @@
     var f = suFind(id); if (!f || !f.n.text.trim()) return;
     var lines = null;
     if (f.n.kind === 'list') {
-      lines = String(f.n.itemsText || '').split(String.fromCharCode(10)).map(function (x) { return x.trim(); }).filter(Boolean);
+      lines = String(f.n.itemsText || '').split(String.fromCharCode(10)).map(function (x) { return x.trim(); });
+      /* an empty line is still an item: it goes by its number. Only blank lines after the last named one are dropped */
+      if (lines.some(Boolean)) while (lines.length && !lines[lines.length - 1]) lines.pop();
       if (!lines.length) return;
     }
     suPush();
