@@ -670,3 +670,8 @@ legend { padding: 0; margin-bottom: 10px; font-size: 17px; font-weight: 700; }
 .tools-bar .tools-x { padding: 0 12px; font-size: 18px; }
 .tools-hint { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 20; width: max-content; max-width: calc(100vw - 32px); padding: 10px 14px; background: var(--field); border: 1.5px solid #66B8F4; font-size: 14px; line-height: 1.4; }
 .group.linking { padding-bottom: 72px; }
+/* Tips and Tools float at the right: the title and the small text wrap around them, no gap under the title, nothing under the buttons */
+.qwrap:has(.q-side) { display: flow-root; }
+.qwrap:has(.q-side) .q-row { display: block; }
+.qwrap:has(.q-side) .q-side { float: right; margin: 0 0 6px 12px; }
+.qwrap:has(.q-side) .qs { margin-top: 8px; }

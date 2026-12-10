@@ -1284,7 +1284,7 @@
     var su = T.setup, md = suDepth(su.root), q = suHeading();
     var h = '<div class="group' + (su.phase === 'done' ? ' setup-done' : '') + (T.link && T.link.on ? ' linking' : '') + '">';
     var qs = su.phase === 'done' ? '' : suSub();
-    if (q) h += '<div class="qwrap" data-k="q-' + esc(q) + '" data-d="80"><div class="q-row"><div class="q">' + esc(q) + '</div><div class="q-side"><button type="button" class="ghost-sm tips-btn" data-a="su-tips">' + esc(tr('tips')) + '</button>' + (su.phase === 'chain' ? toolsHtml() : '') + '</div></div>' + (qs ? '<div class="qs">' + esc(qs) + '</div>' : '') + '</div>';
+    if (q) h += '<div class="qwrap" data-k="q-' + esc(q) + '" data-d="80"><div class="q-row"><div class="q-side"><button type="button" class="ghost-sm tips-btn" data-a="su-tips">' + esc(tr('tips')) + '</button>' + (su.phase === 'chain' ? toolsHtml() : '') + '</div><div class="q">' + esc(q) + '</div></div>' + (qs ? '<div class="qs">' + esc(qs) + '</div>' : '') + '</div>';
     h += '<div class="tree"><div class="tree-in">' + suCol(su.root, null, 0, 1, 0, md) + '</div></div>';
     if (su.phase === 'chain' && suAllSet()) h += '<div class="foot" data-k="gen"><button type="button" class="b-primary" data-a="' + (su.editGid ? 'su-apply' : 'su-gen') + '">' + esc(tr(su.editGid ? 'saveChanges' : 'gen')) + '</button></div>';
     if (su.phase === 'done') h += '<div class="foot" data-k="donemsg" data-d="' + ((md + 1) * 150 + 300) + '"><span class="done-msg">' + esc(tr('live')) + '</span></div>';
