@@ -406,9 +406,14 @@
     var z = p[p.length - 1];
     return d + 'L' + z[0] + ' ' + z[1];
   }
-  function drawLinks() {
+  function drawLinks(pass) {
     var ti = app.querySelector('.tree-in'); if (!ti) return;
     var old = ti.querySelector('.lk-layer'); if (old) old.remove();
+    if (!pass) {
+      var cleared = false;
+      Array.prototype.forEach.call(ti.querySelectorAll('[data-lkup]'), function (c) { c.style.marginBottom = ''; c.removeAttribute('data-lkup'); cleared = true; });
+      if (cleared) { compactTrees(); layoutBelts(); }
+    }
     var links = curLinks(); if (!links.length) return;
     var R = ti.getBoundingClientRect();
     function rel(el) { var r = el.getBoundingClientRect(); return { el: el, l: r.left - R.left, r: r.right - R.left, t: r.top - R.top, b: r.bottom - R.top, cx: r.left - R.left + r.width / 2 }; }
@@ -437,7 +442,7 @@
       else belt([[xa, ys], [lane, ys], [lane, B.t - 30], [xb, B.t - 30], [xb, B.t]], lit);
     }
     /* group by the step that comes first */
-    var bySrc = {}, order = [];
+    var bySrc = {}, order = [], lifted = false;
     links.forEach(function (k) { if (!bySrc[k.a]) { bySrc[k.a] = []; order.push(k.a); } bySrc[k.a].push(k); });
     order.forEach(function (aid) {
       var A = box(aid); if (!A) return;
@@ -446,6 +451,13 @@
       if (row && /\bkids\b/.test(row.className) && row.children.length === 1 && gap && /\bgap\b/.test(gap.className) && gap.nextElementSibling) {
         var pe = gap.nextElementSibling; if (!/\bbx\b/.test(pe.className)) pe = pe.querySelector('.bx');
         if (pe) P = rel(pe);
+      }
+      if (P && !pass) {
+        /* a taller box among the ones it feeds: lift the step so the belt drops straight into every box */
+        var tops = outs.filter(function (B) { return !hasKids(B.el); }).map(function (B) { return B.t; });
+        /* splitter 38 px under the step, then room for the time tag (about 22 px) and a little air above the tallest box */
+        var need = tops.length ? A.b + 38 + 44 - Math.min.apply(null, tops) : 0;
+        if (need > 0) { acol.style.marginBottom = Math.ceil(need) + 'px'; acol.setAttribute('data-lkup', '1'); lifted = true; }
       }
       if (P) {
         /* the step feeds its own next step and the linked ones: sit it above the middle of all of them */
@@ -477,6 +489,7 @@
         mxAt(A.cx, ys, ' split', lit);
       }
     });
+    if (lifted) { Array.prototype.forEach.call(ti.querySelectorAll('[data-lkmv]'), function (c) { c.style.translate = ''; c.removeAttribute('data-lkmv'); }); compactTrees(); layoutBelts(); drawLinks(true); return; }
     var lay = document.createElement('div');
     lay.className = 'lk-layer'; lay.setAttribute('aria-hidden', 'true');
     lay.innerHTML = '<svg class="belts" width="' + ti.scrollWidth + '" height="' + ti.scrollHeight + '" style="--ph:-' + (Date.now() % 2200) + 'ms"><g class="b-o">' + o + '</g><g class="b-f">' + f + '</g><g class="b-l">' + l + '</g><g class="b-t">' + t + '</g></svg>' + sq;
