@@ -19,6 +19,8 @@ window.STR = {
   allDone: ['All steps done', '所有步骤已完成'],
   daysLeft: ['{n} days til deadline', '还有 {n} 天'],
   dayLeft: ['1 day til deadline', '还有 1 天'],
+  dhLeft: ['{d} d {h} h til deadline', '还剩 {d} 天 {h} 小时'],
+  dOnlyLeft: ['{d} d til deadline', '还剩 {d} 天'],
   hoursLeft: ['{n} h til deadline', '还剩 {n} 小时'],
   lessHour: ['Less than 1 h til deadline', '不到 1 小时'],
   dueNow: ['Past due', '已过截止时间'],

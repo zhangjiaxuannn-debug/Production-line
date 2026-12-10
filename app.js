@@ -158,8 +158,9 @@
     if (ms <= 0) return tr('dueNow');
     if (ms < 3600000) return tr('lessHour');
     if (ms < 86400000) return tr('hoursLeft', { n: Math.ceil(ms / 3600000) });
-    var d = Math.floor(ms / 86400000);
-    return d === 1 ? tr('dayLeft') : tr('daysLeft', { n: d });
+    /* days and the hours on top, so the hours left are exact */
+    var d = Math.floor(ms / 86400000), h = Math.floor((ms % 86400000) / 3600000);
+    return h ? tr('dhLeft', { d: d, h: h }) : tr('dOnlyLeft', { d: d });
   }
   function daysText(g) { return leftTextMs(dlEnd(g) - Date.now()); }
   function estMins(g) { var t = 0; nodesOf(g).forEach(function (n) { if (!isDone(n) && n.mins > 0) t += n.items ? n.mins * itemsLeft(n) : n.mins; }); return t; }
