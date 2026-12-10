@@ -411,28 +411,71 @@
     var old = ti.querySelector('.lk-layer'); if (old) old.remove();
     var links = curLinks(); if (!links.length) return;
     var R = ti.getBoundingClientRect();
-    function box(id) { var el = ti.querySelector('[data-nid="' + id + '"]'); if (!el) return null; var r = el.getBoundingClientRect(); return { el: el, l: r.left - R.left, r: r.right - R.left, t: r.top - R.top, b: r.bottom - R.top, cx: r.left - R.left + r.width / 2 }; }
-    var o = '', f = '', l = '', t = '', sq = '', splits = {}, mv = T.screen === 'setup';
-    links.forEach(function (k) {
-      var A = box(k.a), B = box(k.b); if (!A || !B) return;
-      var xa = A.cx, ys = A.b + 38, xb = B.cx, dir = xb >= xa ? 1 : -1;
-      var col = B.el.parentElement, cr = col.getBoundingClientRect(), cl = cr.left - R.left, crr = cr.right - R.left;
-      var lane = dir > 0 ? cl - 14 : crr + 14, kids = !!(col.firstElementChild && /\bkids\b/.test(col.firstElementChild.className)), pts;
-      if (kids) {
-        /* the waiting step already has prior steps: join its own belt through a merger */
-        var yj = B.t - 42, gp = B.el.previousElementSibling, top = yj;
-        if (gp && /\bgap\b/.test(gp.className)) { var gr = gp.getBoundingClientRect(); top = gr.top - R.top + (+gp.dataset.n > 1 ? (+gp.dataset.drop || DROP) + 26 : 34); }
-        /* straight across when the splitter is level with the stem, else one step down or up beside it */
-        if (ys >= top && ys <= B.t - 36) { yj = ys; pts = [[xa, ys], [xb, ys]]; }
-        else pts = [[xa, ys], [lane, ys], [lane, yj], [xb, yj]];
-        sq += '<div class="mx lk-mx' + (k.lit ? ' lit' : '') + '" style="left:' + (xb - 10) + 'px;top:' + (yj - 10) + 'px"><i class="tri l"></i><i class="core"></i><i class="tri r"></i></div>';
-      } else if (ys + 20 <= B.t) pts = Math.abs(xb - xa) < 1 ? [[xa, ys], [xb, B.t]] : [[xa, ys], [xb, ys], [xb, B.t]];
-      else pts = [[xa, ys], [lane, ys], [lane, B.t - 30], [xb, B.t - 30], [xb, B.t]];
+    function rel(el) { var r = el.getBoundingClientRect(); return { el: el, l: r.left - R.left, r: r.right - R.left, t: r.top - R.top, b: r.bottom - R.top, cx: r.left - R.left + r.width / 2 }; }
+    function box(id) { var el = ti.querySelector('[data-nid="' + id + '"]'); return el ? rel(el) : null; }
+    function hasKids(el) { var c = el.parentElement; return !!(c && c.firstElementChild && /\bkids\b/.test(c.firstElementChild.className)); }
+    var o = '', f = '', l = '', t = '', sq = '', mv = T.screen === 'setup';
+    function belt(pts, lit) {
       var d = roundPath(pts, 12);
       o += '<path d="' + d + '"/>'; f += '<path d="' + d + '"/>';
-      if (k.lit) l += '<path d="' + d + '"/>';
-      t += '<path class="' + (mv || k.lit ? 'mv' : '') + '" d="' + d + '"/>';
-      if (!splits[k.a]) { splits[k.a] = 1; sq += '<div class="mx lk-mx split' + (k.lit ? ' lit' : '') + '" style="left:' + (xa - 10) + 'px;top:' + (ys - 10) + 'px"><i class="tri l"></i><i class="core"></i><i class="tri r"></i></div>'; }
+      if (lit) l += '<path d="' + d + '"/>';
+      t += '<path class="' + (mv || lit ? 'mv' : '') + '" d="' + d + '"/>';
+    }
+    function mxAt(x, y, cls, lit) { sq += '<div class="mx lk-mx' + cls + (lit ? ' lit' : '') + '" style="left:' + (x - 10) + 'px;top:' + (y - 10) + 'px"><i class="tri l"></i><i class="core"></i><i class="tri r"></i></div>'; }
+    /* one belt from the splitter at (xa, ys) into box B */
+    function route(xa, ys, B, lit) {
+      var xb = B.cx, dir = xb >= xa ? 1 : -1, col = B.el.parentElement, cr = rel(col);
+      var lane = dir > 0 ? cr.l - 14 : cr.r + 14;
+      if (hasKids(B.el)) {
+        /* the waiting step already has prior steps: join its own belt through a merger */
+        var yj = B.t - 42, gp = B.el.previousElementSibling, top = yj;
+        if (gp && /\bgap\b/.test(gp.className)) { var gr = rel(gp); top = gr.t + (+gp.dataset.n > 1 ? (+gp.dataset.drop || DROP) + 26 : 34); }
+        if (ys >= top && ys <= B.t - 36) { yj = ys; belt([[xa, ys], [xb, ys]], lit); }
+        else belt([[xa, ys], [lane, ys], [lane, yj], [xb, yj]], lit);
+        mxAt(xb, yj, '', lit);
+      } else if (ys + 20 <= B.t) belt(Math.abs(xb - xa) < 1 ? [[xa, ys], [xb, B.t]] : [[xa, ys], [xb, ys], [xb, B.t]], lit);
+      else belt([[xa, ys], [lane, ys], [lane, B.t - 30], [xb, B.t - 30], [xb, B.t]], lit);
+    }
+    /* group by the step that comes first */
+    var bySrc = {}, order = [];
+    links.forEach(function (k) { if (!bySrc[k.a]) { bySrc[k.a] = []; order.push(k.a); } bySrc[k.a].push(k); });
+    order.forEach(function (aid) {
+      var A = box(aid); if (!A) return;
+      var lit = bySrc[aid][0].lit, outs = bySrc[aid].map(function (k) { return box(k.b); }).filter(Boolean);
+      var acol = A.el.parentElement, row = acol.parentElement, gap = row && row.nextElementSibling, P = null;
+      if (row && /\bkids\b/.test(row.className) && row.children.length === 1 && gap && /\bgap\b/.test(gap.className) && gap.nextElementSibling) {
+        var pe = gap.nextElementSibling; if (!/\bbx\b/.test(pe.className)) pe = pe.querySelector('.bx');
+        if (pe) P = rel(pe);
+      }
+      if (P) {
+        /* the step feeds its own next step and the linked ones: sit it above the middle of all of them */
+        var xs = outs.map(function (B) { return B.cx; }).concat([P.cx]);
+        var xm = (Math.min.apply(null, xs) + Math.max.apply(null, xs)) / 2, dx = xm - A.cx;
+        if (Math.abs(dx) > 1) {
+          acol.style.translate = dx + 'px 0'; acol.setAttribute('data-lkmv', '1');
+          var mine = Array.prototype.map.call(acol.querySelectorAll('.bx'), rel), clash = false;
+          Array.prototype.forEach.call(ti.querySelectorAll('.bx'), function (el) {
+            if (acol.contains(el)) return;
+            var q = rel(el);
+            mine.forEach(function (m) { if (m.l < q.r + 8 && q.l < m.r + 8 && m.t < q.b + 8 && q.t < m.b + 8) clash = true; });
+          });
+          if (clash) { acol.style.translate = ''; acol.removeAttribute('data-lkmv'); P = null; }
+        }
+      }
+      if (P) {
+        A = box(aid);
+        var svg = gap.querySelector('svg'); if (svg) svg.innerHTML = '';
+        var ys2 = A.b + 38;
+        belt([[A.cx, A.b], [A.cx, ys2]], lit);
+        if (Math.abs(P.cx - A.cx) < 1) belt([[A.cx, ys2], [P.cx, P.t]], lit);
+        else belt([[A.cx, ys2], [P.cx, ys2], [P.cx, P.t]], lit);
+        outs.forEach(function (B) { route(A.cx, ys2, B, lit); });
+        mxAt(A.cx, ys2, ' split', lit);
+      } else {
+        var ys = A.b + 38;
+        outs.forEach(function (B) { route(A.cx, ys, B, lit); });
+        mxAt(A.cx, ys, ' split', lit);
+      }
     });
     var lay = document.createElement('div');
     lay.className = 'lk-layer'; lay.setAttribute('aria-hidden', 'true');
@@ -443,6 +486,7 @@
   function compactTrees() {
     var GAP = T.screen === 'setup' ? 40 : 28, BELT = 48;
     Array.prototype.forEach.call(app.querySelectorAll('.kids > .col'), function (c) { c.style.marginLeft = ''; });
+    Array.prototype.forEach.call(app.querySelectorAll('[data-lkmv]'), function (c) { c.style.translate = ''; c.removeAttribute('data-lkmv'); });
     Array.prototype.forEach.call(app.querySelectorAll('.gap'), function (g) { if (g.nextElementSibling) g.nextElementSibling.style.translate = ''; });
     function rects(list) { return Array.prototype.map.call(list, function (e) { var r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom + BELT }; }); }
     Array.prototype.slice.call(app.querySelectorAll('.kids')).reverse().forEach(function (row) {
