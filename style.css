@@ -685,3 +685,6 @@ legend { padding: 0; margin-bottom: 10px; font-size: 17px; font-weight: 700; }
 /* line page: the deadline tag opens the deadline sheet */
 .dl-btn { border: 0; cursor: pointer; }
 .dl-add { background: none; cursor: pointer; }
+/* list progress bar: flush with the card's outer edge, under the orange corner */
+.card.cur .li-bar { left: -1px; right: -1px; bottom: -1px; height: 6px; z-index: 1; }
+.card.cur .corner-t { z-index: 2; }
