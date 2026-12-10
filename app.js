@@ -37,6 +37,7 @@
         n.id = k; n.needs = Array.isArray(n.needs) ? n.needs : []; n.log = n.log || {};
         n.status = n.status === 'done' ? 'done' : 'todo'; n.mins = (n.mins === 0) ? 0 : (n.mins || 15);
       });
+      Object.keys(g.nodes).forEach(function (k) { var n = g.nodes[k]; if (Array.isArray(n.after)) { n.after = n.after.filter(function (x) { return x !== k && g.nodes[x]; }); if (!n.after.length) delete n.after; } else delete n.after; });
     });
     if (s.lang !== 'zh') s.lang = 'en';
     if (s.view !== 'full' && s.view !== 'time') s.view = 'focus';
@@ -127,7 +128,9 @@
   function itemsLeft(n) { return n.items ? n.items.filter(function (i) { return !i.d; }).length : 0; }
   function listCur(n) { if (!n.items) return -1; for (var i = 0; i < n.items.length; i++) if (!n.items[i].d) return i; return -1; }
   function schedMins(n) { var m = n.mins || 15; return n.items ? m * Math.max(1, itemsLeft(n)) : m; }
-  function isReady(g, n) { return !isDone(n) && n.needs.every(function (id) { return !g.nodes[id] || isDone(g.nodes[id]); }); }
+  /* needs = the tree; after = extra links made with the Link tool */
+  function reqs(n) { return n.after && n.after.length ? n.needs.concat(n.after) : n.needs; }
+  function isReady(g, n) { return !isDone(n) && reqs(n).every(function (id) { return !g.nodes[id] || isDone(g.nodes[id]); }); }
   function readyList(g) {
     var r = nodesOf(g).filter(function (n) { return isReady(g, n); });
     return r.sort(function (a, b) { return (b.start ? 1 : 0) - (a.start ? 1 : 0); });
@@ -310,15 +313,17 @@
   /* tall enough that the merger never sits under a plus: the step above has its plus 8 to 26 px below it, the step below 8 to 26 px above it */
   var DROP = 40, BUSH = 16, INH = 42;
   function gapHtml(n, lits, ds, allLit, o) {
-    var H = n > 1 ? DROP + BUSH + INH : DROP;
-    return '<div class="gap" data-n="' + n + '" data-lit="' + lits.join(',') + '" data-ds="' + ds.join(',') + '" data-all="' + (allLit ? 1 : 0) + '" data-mv="' + o.mv + '" data-pw="' + (o.pw ? 1 : 0) + '"' + (o.bk ? ' data-bk="' + esc(o.bk) + '"' : '') + ' style="height:' + H + 'px">' +
-      (n > 1 ? mxHtml('abs' + (allLit ? ' lit' : ''), 'style="top:' + (DROP - 2) + 'px;--d:' + (ds[0] + 75) + 'ms"') : '') + '<svg class="belts" aria-hidden="true"></svg></div>';
+    var dr = DROP + (o.sp ? 32 : 0), H = n > 1 ? dr + BUSH + INH : dr;
+    if (o.sp && n === 1) H += 28;
+    if (o.tg) H += 50;
+    return '<div class="gap" data-drop="' + dr + '" data-n="' + n + '" data-lit="' + lits.join(',') + '" data-ds="' + ds.join(',') + '" data-all="' + (allLit ? 1 : 0) + '" data-mv="' + o.mv + '" data-pw="' + (o.pw ? 1 : 0) + '"' + (o.bk ? ' data-bk="' + esc(o.bk) + '"' : '') + ' style="height:' + H + 'px">' +
+      (n > 1 ? mxHtml('abs' + (allLit ? ' lit' : ''), 'style="top:' + (dr - 2) + 'px;--d:' + (ds[0] + 75) + 'ms"') : '') + '<svg class="belts" aria-hidden="true"></svg></div>';
   }
   function layoutBelts() {
     Array.prototype.forEach.call(app.querySelectorAll('.gap'), function (g) {
       var kidsEl = g.previousElementSibling, svg = g.querySelector('svg');
       if (!kidsEl || !svg || !/\bkids\b/.test(kidsEl.className)) return;
-      var n = +g.dataset.n, W = g.offsetWidth, H = g.offsetHeight, xm = W / 2, yb = DROP + 8;
+      var DR = +g.dataset.drop || DROP, n = +g.dataset.n, W = g.offsetWidth, H = g.offsetHeight, xm = W / 2, yb = DR + 8;
       var lits = g.dataset.lit.split(','), ds = g.dataset.ds.split(','), mv = g.dataset.mv, pw = g.dataset.pw === '1', allLit = g.dataset.all === '1';
       var nxt = g.nextElementSibling, ext = 0;
       if (nxt) {
@@ -339,7 +344,7 @@
           d = 'M' + x + ' 0V' + (yb - r) + 'A' + r + ' ' + r + ' 0 0 ' + (dir > 0 ? 0 : 1) + ' ' + (x + dir * r) + ' ' + yb + 'H' + stop;
         } else {
           if (Math.abs(x - xm) < half + 14) x = xm;
-          else { var sm = document.createElement('div'); sm.className = 'mx abs sub' + (lits[i] === '1' ? ' lit' : ''); sm.style.top = (DROP - 2) + 'px'; sm.style.left = (x - 10) + 'px'; sm.style.margin = '0'; sm.innerHTML = '<i class="tri l"></i><i class="core"></i><i class="tri r"></i>'; g.appendChild(sm); }
+          else { var sm = document.createElement('div'); sm.className = 'mx abs sub' + (lits[i] === '1' ? ' lit' : ''); sm.style.top = (DR - 2) + 'px'; sm.style.left = (x - 10) + 'px'; sm.style.margin = '0'; sm.innerHTML = '<i class="tri l"></i><i class="core"></i><i class="tri r"></i>'; g.appendChild(sm); }
           d = 'M' + x + ' 0V' + yb;
         }
         P.push({ d: d, lit: lits[i] === '1', move: mv === 'all' || lits[i] === '1', delay: +ds[i] || 0 });
@@ -367,6 +372,70 @@
         }
       }
     });
+  }
+  /* ---------- extra links: a splitter under the step that comes first, a belt to the step that waits ---------- */
+  function goalLinks(g) {
+    var out = [];
+    nodesOf(g).forEach(function (n) { (n.after || []).forEach(function (a) { if (g.nodes[a]) out.push({ a: a, b: n.id, lit: isDone(g.nodes[a]) }); }); });
+    return out;
+  }
+  function suLinks() {
+    var out = [], su = T.setup; if (!su || !su.root) return out;
+    var have = {}; suWalk(su.root, function (n) { have[n.id] = 1; });
+    suWalk(su.root, function (n) { (n.after || []).forEach(function (a) { if (have[a] && a !== n.id) out.push({ a: a, b: n.id, lit: false }); }); });
+    return out;
+  }
+  function linkSrc(list, id) { return list.some(function (l) { return l.a === id; }); }
+  function linkTgt(list, id) { return list.some(function (l) { return l.b === id; }); }
+  function curLinks() {
+    if (T.screen === 'setup') return T.setup && T.setup.phase !== 'goal' && T.setup.phase !== 'deadline' ? suLinks() : [];
+    if (T.screen === 'line' && S.view === 'full') { var g = gById(S.cur); return g ? goalLinks(g) : []; }
+    return [];
+  }
+  function roundPath(p, r) {
+    var d = 'M' + p[0][0] + ' ' + p[0][1];
+    for (var i = 1; i < p.length - 1; i++) {
+      var a = p[i - 1], c = p[i], e = p[i + 1];
+      var l1 = Math.hypot(c[0] - a[0], c[1] - a[1]), l2 = Math.hypot(e[0] - c[0], e[1] - c[1]);
+      if (!l1 || !l2) continue;
+      var k = Math.min(r, l1 / 2, l2 / 2);
+      d += 'L' + (c[0] + (a[0] - c[0]) * k / l1) + ' ' + (c[1] + (a[1] - c[1]) * k / l1) + 'Q' + c[0] + ' ' + c[1] + ' ' + (c[0] + (e[0] - c[0]) * k / l2) + ' ' + (c[1] + (e[1] - c[1]) * k / l2);
+    }
+    var z = p[p.length - 1];
+    return d + 'L' + z[0] + ' ' + z[1];
+  }
+  function drawLinks() {
+    var ti = app.querySelector('.tree-in'); if (!ti) return;
+    var old = ti.querySelector('.lk-layer'); if (old) old.remove();
+    var links = curLinks(); if (!links.length) return;
+    var R = ti.getBoundingClientRect();
+    function box(id) { var el = ti.querySelector('[data-nid="' + id + '"]'); if (!el) return null; var r = el.getBoundingClientRect(); return { el: el, l: r.left - R.left, r: r.right - R.left, t: r.top - R.top, b: r.bottom - R.top, cx: r.left - R.left + r.width / 2 }; }
+    var o = '', f = '', l = '', t = '', sq = '', splits = {}, mv = T.screen === 'setup';
+    links.forEach(function (k) {
+      var A = box(k.a), B = box(k.b); if (!A || !B) return;
+      var xa = A.cx, ys = A.b + 38, xb = B.cx, dir = xb >= xa ? 1 : -1;
+      var col = B.el.parentElement, cr = col.getBoundingClientRect(), cl = cr.left - R.left, crr = cr.right - R.left;
+      var lane = dir > 0 ? cl - 14 : crr + 14, kids = !!(col.firstElementChild && /\bkids\b/.test(col.firstElementChild.className)), pts;
+      if (kids) {
+        /* the waiting step already has prior steps: join its own belt through a merger */
+        var yj = B.t - 42, gp = B.el.previousElementSibling, top = yj;
+        if (gp && /\bgap\b/.test(gp.className)) { var gr = gp.getBoundingClientRect(); top = gr.top - R.top + (+gp.dataset.n > 1 ? (+gp.dataset.drop || DROP) + 26 : 34); }
+        /* straight across when the splitter is level with the stem, else one step down or up beside it */
+        if (ys >= top && ys <= B.t - 36) { yj = ys; pts = [[xa, ys], [xb, ys]]; }
+        else pts = [[xa, ys], [lane, ys], [lane, yj], [xb, yj]];
+        sq += '<div class="mx lk-mx' + (k.lit ? ' lit' : '') + '" style="left:' + (xb - 10) + 'px;top:' + (yj - 10) + 'px"><i class="tri l"></i><i class="core"></i><i class="tri r"></i></div>';
+      } else if (ys + 20 <= B.t) pts = Math.abs(xb - xa) < 1 ? [[xa, ys], [xb, B.t]] : [[xa, ys], [xb, ys], [xb, B.t]];
+      else pts = [[xa, ys], [lane, ys], [lane, B.t - 30], [xb, B.t - 30], [xb, B.t]];
+      var d = roundPath(pts, 12);
+      o += '<path d="' + d + '"/>'; f += '<path d="' + d + '"/>';
+      if (k.lit) l += '<path d="' + d + '"/>';
+      t += '<path class="' + (mv || k.lit ? 'mv' : '') + '" d="' + d + '"/>';
+      if (!splits[k.a]) { splits[k.a] = 1; sq += '<div class="mx lk-mx split' + (k.lit ? ' lit' : '') + '" style="left:' + (xa - 10) + 'px;top:' + (ys - 10) + 'px"><i class="tri l"></i><i class="core"></i><i class="tri r"></i></div>'; }
+    });
+    var lay = document.createElement('div');
+    lay.className = 'lk-layer'; lay.setAttribute('aria-hidden', 'true');
+    lay.innerHTML = '<svg class="belts" width="' + ti.scrollWidth + '" height="' + ti.scrollHeight + '" style="--ph:-' + (Date.now() % 2200) + 'ms"><g class="b-o">' + o + '</g><g class="b-f">' + f + '</g><g class="b-l">' + l + '</g><g class="b-t">' + t + '</g></svg>' + sq;
+    ti.insertBefore(lay, ti.firstChild);
   }
   /* ---------- pull neighbouring branches closer when the space between them is empty ---------- */
   function compactTrees() {
@@ -420,7 +489,7 @@
       while (el.scrollWidth > el.clientWidth + 0.5 && fs > 16) { fs -= 0.5; el.style.fontSize = fs + 'px'; }
     }
   }
-  function relayoutTrees() { fitTitles(); compactTrees(); layoutBelts(); }
+  function relayoutTrees() { fitTitles(); compactTrees(); layoutBelts(); drawLinks(); }
   window.addEventListener('resize', relayoutTrees);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(relayoutTrees);
 
@@ -468,9 +537,9 @@
       ids.forEach(function (id) {
         var m = g.nodes[id]; if (!m || seen[id]) return; seen[id] = 1;
         if (isDone(m)) return;
-        if (m.start && !isRec(m)) res.push(id); else walk(m.needs);
+        if (m.start && !isRec(m)) res.push(id); else walk(reqs(m));
       });
-    })(n.needs);
+    })(reqs(n));
     return res;
   }
   function fitTime(t, mins) {
@@ -737,13 +806,14 @@
       h += '</div>';
       var lits = kids.map(function (k) { return isDone(g.nodes[k]) ? 1 : 0; });
       var all = lits.every(function (x) { return x; });
-      h += gapHtml(kids.length, lits, kids.map(function () { return 0; }), all, { mv: 'lit' });
+      var gl = goalLinks(g);
+      h += gapHtml(kids.length, lits, kids.map(function () { return 0; }), all, { mv: 'lit', sp: kids.some(function (k) { return linkSrc(gl, k); }), tg: !root && linkTgt(gl, id) });
     }
     if (root) h += prodHtml(g, false);
-    else if (isDone(n)) h += '<div class="bx node isdone" role="button" tabindex="0" data-a="edit" data-id="' + n.id + '"><span>' + esc(n.text) + '</span></div>';
-    else if (isReady(g, n) && n.start) h += '<div class="bx curbx">' + curCard(n) + '</div>';
-    else if (isReady(g, n)) h += '<div class="bx">' + readyCard(n) + '</div>';
-    else h += '<div class="bx node ' + (n.start ? 'start' : 'plain') + '" role="button" tabindex="0" data-a="edit" data-id="' + n.id + '">' + (n.start ? '<span class="tag">' + esc(boxMins(n)) + '</span>' : '') + '<span>' + esc(n.text) + '</span></div>';
+    else if (isDone(n)) h += '<div class="bx node isdone" data-nid="' + n.id + '" role="button" tabindex="0" data-a="edit" data-id="' + n.id + '"><span>' + esc(n.text) + '</span></div>';
+    else if (isReady(g, n) && n.start) h += '<div class="bx curbx" data-nid="' + n.id + '">' + curCard(n) + '</div>';
+    else if (isReady(g, n)) h += '<div class="bx" data-nid="' + n.id + '">' + readyCard(n) + '</div>';
+    else h += '<div class="bx node ' + (n.start ? 'start' : 'plain') + '" data-nid="' + n.id + '" role="button" tabindex="0" data-a="edit" data-id="' + n.id + '">' + (n.start ? '<span class="tag">' + esc(boxMins(n)) + '</span>' : '') + '<span>' + esc(n.text) + '</span></div>';
     return h + '</div>';
   }
   function vTree(g) { return '<div class="tree" id="tree"><div class="tree-in">' + lcol(g, 'root', 0, 1) + '</div></div>'; }
@@ -1002,7 +1072,7 @@
       var lcur = listCur(f.n);
       inner = '<div class="h3">' + esc(f.n.text) + '</div><div class="li-list">' + f.n.items.map(function (it, i) { return '<div class="li-row' + (it.d ? ' dn' : '') + (i === lcur ? ' now' : '') + '"><i class="li-bx' + (it.d ? ' k' : '') + '"></i><span>' + esc(it.t) + '</span></div>'; }).join('') + '</div><button type="button" class="b-text" data-a="close">' + esc(tr('close')) + '</button>';
     } else if (sh.type === 'tips') {
-      inner = '<div class="h3">' + esc(tr('tipsTitle')) + '</div><ul class="tips-list"><li>' + esc(tr('tip1')) + '</li><li>' + esc(tr('tip2')) + '</li><li>' + esc(tr('tip4')) + '</li><li>' + esc(tr('tip3')) + '</li><li>' + esc(tr('tip5')) + '</li><li>' + esc(tr('tip6')) + '</li></ul><button type="button" class="b-primary" data-a="close">' + esc(tr('good')) + '</button>';
+      inner = '<div class="h3">' + esc(tr('tipsTitle')) + '</div><ul class="tips-list"><li>' + esc(tr('tip1')) + '</li><li>' + esc(tr('tip2')) + '</li><li>' + esc(tr('tip4')) + '</li><li>' + esc(tr('tip3')) + '</li><li>' + esc(tr('tip5')) + '</li><li>' + esc(tr('tip6')) + '</li><li>' + esc(tr('tip7')) + '</li></ul><button type="button" class="b-primary" data-a="close">' + esc(tr('good')) + '</button>';
     } else if (sh.type === 'htips') {
       inner = '<div class="h3">' + esc(tr('tipsTitle')) + '</div><ul class="tips-list">' + (S.home === 'time' ? ['stip1', 'stip2', 'stip3', 'stip4', 'stip5'] : ['ltip1', 'ltip2', 'ltip3']).map(function (k) { return '<li>' + esc(tr(k)) + '</li>'; }).join('') + '</ul><button type="button" class="b-primary" data-a="close">' + esc(tr('good')) + '</button>';
     } else if (sh.type === 'day') {
@@ -1030,6 +1100,7 @@
     function conv(id) {
       var n = g.nodes[id]; if (!n) return null;
       var o = { id: 'o_' + id, real: id, state: 'set', text: n.text, mins: n.mins, rep: n.repeat && n.repeat.length ? n.repeat.slice() : null, needs: [] };
+      if (n.after && n.after.length) o.after = n.after.map(function (a) { return 'o_' + a; });
       if (n.items && n.items.length) { o.kind = 'list'; o.items = n.items.map(function (i) { return i.t; }); o.rep = null; }
       n.needs.forEach(function (c) { var k = conv(c); if (k) o.needs.push(k); });
       return o;
@@ -1052,7 +1123,7 @@
   }
   function suApply() {
     var su = T.setup, g = gById(su.editGid); if (!g) return;
-    var keep = {};
+    var keep = {}, idm = {};
     function put(o) {
       var id;
       if (o.real && g.nodes[o.real]) {
@@ -1064,11 +1135,12 @@
         g.nodes[id] = { id: id, text: o.text, needs: [], start: true, mins: o.mins === 0 ? 0 : (o.mins || 15), repeat: o.items && o.items.length ? null : (o.rep && o.rep.length ? o.rep.slice() : null), log: {}, status: 'todo', tag: '' };
         applyItems(g.nodes[id], o);
       }
-      keep[id] = 1;
+      keep[id] = 1; idm[o.id] = id; delete g.nodes[id].after;
       g.nodes[id].needs = (o.needs || []).map(put);
       return id;
     }
     g.needs = su.root.needs.map(put);
+    suLinksTo(g, idm);
     Object.keys(g.nodes).forEach(function (k) { if (!keep[k]) { clearTimerFor(k); delete g.nodes[k]; } });
     save();
   }
@@ -1081,6 +1153,32 @@
   function suWalk(n, fn, parent) { fn(n, parent); (n.needs || []).forEach(function (c) { suWalk(c, fn, n); }); }
   function suFind(id) { var r = null, p = null; suWalk(T.setup.root, function (n, par) { if (n.id === id) { r = n; p = par; } }); return r ? { n: r, p: p } : null; }
   function suFirstDraft() { var r = null; suWalk(T.setup.root, function (n) { if (!r && n.state === 'draft') r = n; }); return r; }
+  function suNeeds(x, y) {
+    var seen = {};
+    function pre(id) { var f = suFind(id); if (!f) return []; return (f.n.needs || []).map(function (c) { return c.id; }).concat(f.n.after || []); }
+    function go(id) { if (id === y) return true; if (seen[id]) return false; seen[id] = 1; return pre(id).some(go); }
+    return pre(x).some(go);
+  }
+  function lkPick(id) {
+    var f = suFind(id), L = T.link; if (!f || f.n.state !== 'set' || !L) return;
+    if (!L.first) { L.first = id; L.msg = 'lkSecond'; render(); return; }
+    if (L.first === id) { L.first = null; L.msg = 'lkFirst'; render(); return; }
+    var a = L.first, b = f.n; L.first = null;
+    var at = (b.after || []).indexOf(a);
+    if (at >= 0) { suPush(); b.after.splice(at, 1); if (!b.after.length) delete b.after; L.msg = 'lkRemoved'; }
+    else if (suNeeds(a, id)) L.msg = 'lkLoop';
+    else if (suNeeds(id, a)) L.msg = 'lkHas';
+    else { suPush(); (b.after = b.after || []).push(a); L.msg = 'lkAdded'; }
+    render();
+  }
+  function toolsHtml() {
+    var L = T.link || {};
+    if (!T.toolsOpen) return '<div class="tools"><button type="button" class="tools-tab" data-a="tools" data-v="1" aria-expanded="false">' + esc(tr('tools')) + '</button></div>';
+    return '<div class="tools open">' + (L.on ? '<div class="tools-hint" role="status">' + esc(tr(L.msg || 'lkFirst')) + '</div>' : '') +
+      '<div class="tools-bar"><button type="button" class="tool' + (L.on ? ' on' : '') + '" data-a="lk-toggle" aria-pressed="' + !!L.on + '">' + LINK_IC + '<span>' + esc(tr('linkTool')) + '</span></button>' +
+      '<button type="button" class="tools-x" data-a="tools" data-v="0" aria-expanded="true" aria-label="' + esc(tr('toolsClose')) + '">‹</button></div></div>';
+  }
+  var LINK_IC = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" aria-hidden="true"><path d="M5 3v6h14v6"/><path d="M12 9v12"/><path d="M16 18l3-3 3 3"/></svg>';
   function suLeaf(n) { return !n.needs || !n.needs.length; }
   function suMissing() { var m = 0; suWalk(T.setup.root, function (n) { if (n.id !== 'root' && n.state === 'set' && n.mins == null) m++; }); return m; }
   function suAllSet() { var ok = true; suWalk(T.setup.root, function (n) { if (n.state === 'draft') ok = false; }); return ok && suMissing() === 0; }
@@ -1144,10 +1242,11 @@
       n.needs.forEach(function (c, i) { h += suCol(c, n, i, n.needs.length, depth + 1, md); });
       h += '</div>';
       var dly = (md - depth - 1) * step, pwr = su.phase === 'done';
-      h += gapHtml(n.needs.length, n.needs.map(function () { return 0; }), n.needs.map(function () { return dly; }), false, { mv: 'all', pw: pwr, bk: n.id + ':' + n.needs.map(function (c) { return c.id; }).join('.') });
+      var sl = suLinks();
+      h += gapHtml(n.needs.length, n.needs.map(function () { return 0; }), n.needs.map(function () { return dly; }), false, { mv: 'all', pw: pwr, bk: n.id + ':' + n.needs.map(function (c) { return c.id; }).join('.'), sp: n.needs.some(function (c) { return linkSrc(sl, c.id); }), tg: n.id !== 'root' && linkTgt(sl, n.id) });
     }
     if (n.state === 'draft') {
-      h += '<div class="bx draft' + actCls + '" data-k="b-' + n.id + '"><input id="in-' + n.id + '" class="field" data-sid="' + n.id + '" enterkeyhint="done" autocomplete="off" placeholder="' + esc(tr('write')) + '" value="' + esc(n.text) + '">' +
+      h += '<div class="bx draft' + actCls + '" data-nid="' + n.id + '" data-k="b-' + n.id + '"><input id="in-' + n.id + '" class="field" data-sid="' + n.id + '" enterkeyhint="done" autocomplete="off" placeholder="' + esc(tr('write')) + '" value="' + esc(n.text) + '">' +
         '<button type="button" class="ok" id="ok-' + n.id + '" data-a="su-confirm" data-id="' + n.id + '" aria-label="' + esc(tr('setTime')) + '"' + (n.text.trim() ? '' : ' hidden') + '>' + CLOCK + '</button>';
       if (actCls) {
         var isList = n.kind === 'list';
@@ -1165,7 +1264,7 @@
       }
       h += '</div>';
     } else {
-      h += '<div class="bx node start' + actCls + (n.mins == null ? ' untimed' : '') + '" data-k="b-' + n.id + '" role="button" tabindex="0" data-a="su-edit" data-id="' + n.id + '">';
+      h += '<div class="bx node start' + actCls + (n.mins == null ? ' untimed' : '') + (T.link && T.link.first === n.id ? ' lk-a' : '') + '" data-nid="' + n.id + '" data-k="b-' + n.id + '" role="button" tabindex="0" data-a="su-edit" data-id="' + n.id + '">';
       h += '<button type="button" class="tag' + (n.mins != null ? '' : ' unset') + '" data-a="su-mins" data-id="' + n.id + '" aria-label="' + esc(tr('tagAria')) + '">' + esc(n.mins != null ? boxMins(n) : tr('setMins')) + '</button>';
       h += '<span>' + esc(n.text) + (n.items && n.items.length ? ' <small class="li-n">' + esc(tr('nItems', { n: n.items.length })) + '</small>' : '') + '</span>' + suPlus(n, parent, idx, sibs) + '</div>';
     }
@@ -1182,9 +1281,9 @@
   }
   function suChainView() {
     var su = T.setup, md = suDepth(su.root), q = suHeading();
-    var h = '<div class="group' + (su.phase === 'done' ? ' setup-done' : '') + '">';
+    var h = '<div class="group' + (su.phase === 'done' ? ' setup-done' : '') + (T.link && T.link.on ? ' linking' : '') + '">';
     var qs = su.phase === 'done' ? '' : suSub();
-    if (q) h += '<div class="qwrap" data-k="q-' + esc(q) + '" data-d="80"><div class="q-row"><div class="q">' + esc(q) + '</div><button type="button" class="ghost-sm tips-btn" data-a="su-tips">' + esc(tr('tips')) + '</button></div>' + (qs ? '<div class="qs">' + esc(qs) + '</div>' : '') + '</div>';
+    if (q) h += '<div class="qwrap" data-k="q-' + esc(q) + '" data-d="80"><div class="q-row"><div class="q">' + esc(q) + '</div><div class="q-side"><button type="button" class="ghost-sm tips-btn" data-a="su-tips">' + esc(tr('tips')) + '</button>' + (su.phase === 'chain' ? toolsHtml() : '') + '</div></div>' + (qs ? '<div class="qs">' + esc(qs) + '</div>' : '') + '</div>';
     h += '<div class="tree"><div class="tree-in">' + suCol(su.root, null, 0, 1, 0, md) + '</div></div>';
     if (su.phase === 'chain' && suAllSet()) h += '<div class="foot" data-k="gen"><button type="button" class="b-primary" data-a="' + (su.editGid ? 'su-apply' : 'su-gen') + '">' + esc(tr(su.editGid ? 'saveChanges' : 'gen')) + '</button></div>';
     if (su.phase === 'done') h += '<div class="foot" data-k="donemsg" data-d="' + ((md + 1) * 150 + 300) + '"><span class="done-msg">' + esc(tr('live')) + '</span></div>';
@@ -1194,6 +1293,7 @@
     var su = T.setup;
     var h = '<main id="stage"><div class="su-nav"><button type="button" class="back" data-a="' + (su.editGid ? 'su-cancel-edit' : 'home') + '">' + esc(tr(su.editGid ? 'cancel' : 'homeBtn')) + '</button>' + (su.hist.length && su.phase !== 'done' ? '<button type="button" class="back" data-a="su-back">‹ ' + esc(tr('back')) + '</button>' : '') + '</div>';
     if (su.phase !== 'done' && !su.editGid) h += '<div class="su-navr">' + (su.goal.trim() ? '<button type="button" class="restart' + (T.savedFlash ? ' ok' : '') + '" data-a="su-save">' + esc(T.savedFlash ? tr('saved') : tr('save')) + '</button>' : '') + '<button type="button" class="restart" data-a="su-restart">' + esc(tr('restart')) + '</button></div>';
+    if (T.linkSu !== su) { T.linkSu = su; T.link = { on: false, first: null, msg: '' }; T.toolsOpen = false; }
     h += (su.phase === 'goal' || su.phase === 'deadline') ? suGoalView() : suChainView();
     return h + '</main>';
   }
@@ -1227,18 +1327,27 @@
       render('in-' + d.id);
     });
   }
-  function suConvert(n, g) {
-    var id = uid();
+  function suLinksTo(g, idm) {
+    suWalk(T.setup.root, function (o) {
+      var id = idm[o.id]; if (!id || !g.nodes[id] || !o.after) return;
+      var af = o.after.map(function (a) { return idm[a]; }).filter(function (x) { return x && x !== id && g.nodes[x]; });
+      if (af.length) g.nodes[id].after = af;
+    });
+  }
+  function suConvert(n, g, idm) {
+    var id = uid(); if (idm) idm[n.id] = id;
     var node = { id: id, text: n.text, needs: [], start: true, mins: n.mins === 0 ? 0 : (n.mins || 15), repeat: n.items && n.items.length ? null : (n.rep && n.rep.length ? n.rep.slice() : null), log: {}, status: 'todo', tag: '' };
     if (n.items && n.items.length) node.items = n.items.map(function (t) { return { t: t, d: false }; });
     g.nodes[id] = node;
-    (n.needs || []).forEach(function (c) { node.needs.push(suConvert(c, g)); });
+    (n.needs || []).forEach(function (c) { node.needs.push(suConvert(c, g, idm)); });
     return id;
   }
   function suFinish() {
     var su = T.setup;
     var g = { id: uid(), title: su.goal.trim(), dl: su.dl, dlh: su.dl ? su.dlh : null, needs: [], nodes: {}, status: 'active', created: Date.now() };
-    su.root.needs.forEach(function (c) { g.needs.push(suConvert(c, g)); });
+    var idm = {};
+    su.root.needs.forEach(function (c) { g.needs.push(suConvert(c, g, idm)); });
+    suLinksTo(g, idm);
     S.goals.push(g); S.cur = g.id; S.view = 'full';
     if (su.draftId) S.drafts = S.drafts.filter(function (d) { return d.id !== su.draftId; });
     save();
@@ -1283,6 +1392,7 @@
     fitTitles();
     compactTrees();
     layoutBelts();
+    drawLinks();
     if (prev) play(prev);
     var t2 = document.getElementById('tree');
     if (t2) { if (treeX !== null) t2.scrollLeft = treeX; else t2.scrollLeft = Math.max(0, (t2.scrollWidth - t2.clientWidth) / 2); }
@@ -1512,6 +1622,7 @@
             if (p !== g && !p.needs.length) p.start = true;
           });
           delete g.nodes[id]; clearTimerFor(id);
+          nodesOf(g).forEach(function (p) { if (p.after) { p.after = p.after.filter(function (x) { return x !== id; }); if (!p.after.length) delete p.after; } });
         })();
         T.sheet = null; save(); break;
       case 'hdel-yes':
@@ -1699,12 +1810,16 @@
         render('in-' + id); return;
       case 'li-all': T.sheet = { type: 'li', id: id }; break;
       case 'su-tips': T.sheet = { type: 'tips' }; render(); return;
+      case 'tools': T.toolsOpen = v === '1'; if (!T.toolsOpen && T.link) { T.link.on = false; T.link.first = null; } render(); return;
+      case 'lk-toggle': (function () { var L = T.link || (T.link = {}); L.on = !L.on; L.first = null; L.msg = 'lkFirst'; if (L.on && su) { su.sel = null; } })(); render(); return;
       case 'su-mins':
         if (e) e.stopPropagation();
         if (su.phase !== 'chain') return;
+        if (T.link && T.link.on) { lkPick(id); return; }
         T.sheet = { type: 'sumins', id: id }; render(); return;
       case 'su-edit':
         if (su.phase !== 'chain') return;
+        if (T.link && T.link.on) { lkPick(id); return; }
         f = suFind(id); if (!f || f.n.state !== 'set') return;
         if (su.sel !== id) { su.sel = id; setCenter(id); render(); return; }
         suPush();

@@ -650,3 +650,23 @@ legend { padding: 0; margin-bottom: 10px; font-size: 17px; font-weight: 700; }
 /* home: Tips on the tabs row, at the right edge; the tabs stay centered */
 .tabrow { position: relative; display: flex; flex-direction: column; }
 .tabrow .tips-btn { position: absolute; right: 0; top: 13px; margin: 0; padding: 0 4px; }
+
+/* extra links: drawn under the boxes, splitter arrows point outwards */
+.tree-in { position: relative; }
+.lk-layer { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
+.lk-layer svg { position: absolute; left: 0; top: 0; overflow: visible; }
+.lk-layer .mx { position: absolute; margin: 0; }
+.mx.split .tri.l { border-left: 0; border-right: 4px solid #8E949A; }
+.mx.split .tri.r { border-right: 0; border-left: 4px solid #8E949A; }
+.bx.lk-a { outline: 3px solid #66B8F4; outline-offset: 3px; }
+.group.linking .bx.node { cursor: crosshair; }
+/* tools: under Tips; the hint floats at the bottom so it stays in view while you scroll to the boxes */
+.q-side { display: flex; flex-direction: column; align-items: flex-end; flex-shrink: 0; }
+.tools { display: flex; flex-direction: column; align-items: flex-end; }
+.tools-tab { min-height: 32px; padding: 0 10px; border: 0; background: #66B8F4; color: var(--ink); font-size: 13px; font-weight: 700; }
+.tools-bar { display: flex; background: #66B8F4; }
+.tools-bar button { display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 10px; border: 0; background: none; color: var(--ink); font-size: 14px; }
+.tools-bar .tool.on { background: var(--ink); color: #66B8F4; font-weight: 700; }
+.tools-bar .tools-x { padding: 0 12px; font-size: 18px; }
+.tools-hint { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 20; width: max-content; max-width: calc(100vw - 32px); padding: 10px 14px; background: var(--field); border: 1.5px solid #66B8F4; font-size: 14px; line-height: 1.4; }
+.group.linking { padding-bottom: 72px; }
