@@ -686,6 +686,6 @@ legend { padding: 0; margin-bottom: 10px; font-size: 17px; font-weight: 700; }
 .dl-btn { border: 0; cursor: pointer; }
 .dl-add { background: none; cursor: pointer; }
 /* list progress bar: flush with the card's outer edge, under the orange corner */
-.card.cur .li-bar { left: -1px; right: -1px; bottom: -1px; height: 6px; z-index: 1; }
+.card.cur .li-bar { left: 0; right: 0; bottom: 0; height: 6px; }
 /* a list step shows its progress bar instead of the orange corner */
 .card.cur:has(.li-bar) .corner-t { display: none; }
